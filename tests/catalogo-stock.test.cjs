@@ -29,26 +29,44 @@ function io(data,actual=null){let cloud=structuredClone(data),dest=structuredClo
  x=io(base);x.off();await assert.rejects(S.sincronizar(x),/conexión/);assert.equal(x.writes(),0);n++;
  x=io(base);x.transaccion=async()=>{throw Error('PERMISSION_DENIED')};await assert.rejects(S.sincronizar(x),/PERMISSION_DENIED/);n++;
  // Actual public rendering/listeners in a VM. No Firebase, analytics or real data.
- const html=fs.readFileSync(require('path').join(__dirname,'../catalogo.html'),'utf8'),listeners={},errs={},els={app:{innerHTML:''},'wa-general':{}};
- const c={console,gtag(){},CatalogoStock:S,location:{hash:''},window:{addEventListener(){},scrollTo(){}},document:{getElementById:id=>els[id],head:{appendChild(){}},createElement:()=>({}),addEventListener(){}},firebase:{initializeApp(){},database:()=>({ref:path=>({on:(ev,fn,err)=>{listeners[path]=fn;errs[path]=err;}})})}};
+ const html=fs.readFileSync(require('path').join(__dirname,'../catalogo.html'),'utf8'), listeners={}, errs={};
+ const els={app:{innerHTML:''},'wa-general':{},'buscar-pieza':{value:'',addEventListener(){}},galeria:{open:false,addEventListener(){}},'galeria-visor':{replaceChildren(){}}};
+ const c={console,gtag(){},CatalogoStock:S,CatalogoBusqueda:require('../catalogo-busqueda.js'),location:{hash:''},window:{addEventListener(){},scrollTo(){}},document:{getElementById:id=>els[id],head:{appendChild(){}},createElement:()=>({}),addEventListener(){}},clearTimeout(){},setTimeout(){},firebase:{initializeApp(){},database:()=>({ref:path=>({off(){delete listeners[path];},on:(ev,fn,err)=>{listeners[path]=fn;errs[path]=err;}})})}};
  vm.createContext(c);for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g))if(m[1].trim())vm.runInContext(m[1],c);
  c.FICHAS={a:{media:[{t:'image',web:'https://example.test/propia.jpg'}]}};
  c.MEDIA={modelo:{media:[{t:'image',web:'https://example.test/modelo.jpg'}]}};
  assert.equal(c.fotosDe({_id:'a',modelKey:'modelo'})[0].web,'https://example.test/propia.jpg');
  assert.equal(c.fotosDe({_id:'sin-foto',modelKey:'modelo'})[0].web,'https://example.test/modelo.jpg');
  n++;console.log('OK foto individual tiene prioridad y modelo sirve de respaldo');
+ const foto={t:'foto',hd:'https://example.test/foto.jpg'}, video={t:'video',url:'https://example.test/video.mp4'};
+ c.FICHAS.a.media=[foto,video];assert.deepEqual(Array.from(c.mediosDe({_id:'a',modelKey:'modelo'})),[foto,video]);
+ c.FICHAS.a.media=[video];const tarjeta=c.tarjetasPiezas([{...S.construir(base).piezas.a,_id:'a'}]);
+ assert.match(tarjeta,/data-galeria="a"/);assert.match(tarjeta,/1 video/);assert(!tarjeta.includes('Todavía no le tomamos foto'));n++;
  const emit=(path,v)=>listeners[path]({val:()=>structuredClone(v)});
- emit('.info/connected',true);emit('media_modelo',{});emit('media_modelo',{});assert(!els.app.innerHTML.includes('disponibles para venta'));n++;
- emit('fichas_publicas',{_catalogo_v2:S.construir(base),fantasma:{familia:'transmisiones',titulo:'FANTASMA',precioWeb:12345},a:{media:[],precioWeb:44444}});
+ emit('.info/connected',true);emit('inventario_patio/_ts',100);emit('media_modelo',{});assert(!els.app.innerHTML.includes('disponibles para venta'));n++;
+ emit('catalogo_disponible',S.construir(base));
+ emit('fichas_publicas',{fantasma:{familia:'transmisiones',titulo:'FANTASMA',precioWeb:12345},a:{media:[],precioWeb:44444}});
  assert(els.app.innerHTML.includes('1 disponible'));assert(!els.app.innerHTML.includes('12345'));c.location.hash='#transmisiones';c.pintar();assert(els.app.innerHTML.includes('1 piezas disponibles'));assert(!els.app.innerHTML.match(/FANTASMA|44444|Ya se vendió|gris/));n++;console.log('OK portada y lista misma existencia sin fichas huérfanas/precios');
- emit('fichas_publicas',{_catalogo_v2:S.construir(inv([],101))});assert(els.app.innerHTML.includes('no tenemos piezas disponibles'));n++;
- emit('fichas_publicas',{_catalogo_v2:{version:2,total:100,revision:102,piezas:{}}});assert(els.app.innerHTML.includes('No podemos confirmar'));c.pintar();assert(els.app.innerHTML.includes('No podemos confirmar'));n++;
- emit('.info/connected',false);assert(els.app.innerHTML.includes('No podemos confirmar'));n++;
- // Execute actual publisher adapter: rejected reads cannot write; always reads fbRef, not local DATA.
+ els['buscar-pieza'].value='RTLO';c.pintar();assert.match(els.app.innerHTML,/1 pieza disponible/);els['buscar-pieza'].value='';
+ emit('inventario_patio/_ts',101);assert.match(els.app.innerHTML,/comprobando/);
+ emit('catalogo_disponible',S.construir(inv([],101)));assert(els.app.innerHTML.includes('no tenemos piezas disponibles'));n++;
+ emit('catalogo_disponible',{version:2,total:100,revision:102,piezas:{}});assert(els.app.innerHTML.includes('comprobando la disponibilidad'));c.pintar();assert(els.app.innerHTML.includes('comprobando la disponibilidad'));n++;
+ emit('.info/connected',false);assert(els.app.innerHTML.includes('comprobando la disponibilidad'));n++;
+ // The current inventory client reads the projection and revision; it never publishes stock.
  const index=fs.readFileSync(require('path').join(__dirname,'../index.html'),'utf8');
  const start=index.indexOf('var _catalogoConectado='),end=index.indexOf('function escucharFichasPublicas',start);
- const el={textContent:''};let writes=0;const pc={console:{warn(){}},CatalogoStock:S,window:{CatalogoStock:S},fbRef:{get:async()=>({val:()=>base})},DATA:inv([p('LOCAL_BAD')]),firebase:{auth:()=>({currentUser:{email:'raultractopartes@gmail.com'}}),database:()=>({ref:path=>{assert.equal(path,'fichas_publicas/_catalogo_v2');return {transaction(fn,cb,local){assert.equal(local,false);const d=fn(null);assert(!d.piezas.LOCAL_BAD);writes++;cb(null,true,{val:()=>d});}};}})},document:{getElementById:()=>el},setTimeout:()=>1,clearTimeout(){}};
- vm.createContext(pc);vm.runInContext(index.slice(start,end),pc);pc._catalogoConectado=true;await pc.actualizarCatalogoDisponible();assert.equal(writes,1);assert.match(el.textContent,/Catálogo actualizado: 1/);n++;
- pc.fbRef.get=async()=>{throw Error('sin lectura')};await pc.actualizarCatalogoDisponible();assert.equal(writes,1);assert.match(el.textContent,/pendiente/);n++;
+ const el={textContent:''}, reads=[];
+ let revision=100,offline=false;
+ const pc={CatalogoStock:S,document:{getElementById:()=>el},setTimeout:()=>1,clearTimeout(){},
+   firebase:{database:()=>({ref:path=>({get:async()=>{
+     reads.push(path);
+     if(offline)throw Error('sin lectura');
+     const value={'inventario_patio/_ts':revision,catalogo_disponible:S.construir(base)};
+     assert(Object.hasOwn(value,path));return {val:()=>value[path]};
+   }})})}};
+ vm.createContext(pc);vm.runInContext(index.slice(start,end),pc);pc._catalogoConectado=true;
+ await pc.actualizarCatalogoDisponible();assert.match(el.textContent,/1 piezas disponibles/);assert.deepEqual(reads,['inventario_patio/_ts','catalogo_disponible']);n++;
+ revision=101;await pc.actualizarCatalogoDisponible();assert.match(el.textContent,/pendientes de confirmar/);n++;
+ offline=true;await pc.actualizarCatalogoDisponible();assert.match(el.textContent,/pendientes de confirmar/);n++;
  console.log(`${n} pruebas de catálogo aprobadas.`);
 })().catch(e=>{console.error(e);process.exit(1)});

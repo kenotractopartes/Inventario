@@ -88,12 +88,17 @@
   .pz .sinfoto .ic { font-size:26px; opacity:.55; }
   .pz .sinfoto .tx { font-size:11.5px; font-weight:700; line-height:1.35; }
 
-  #lupa { position:fixed; inset:0; background:rgba(15,13,10,.93); display:none; z-index:99;
-          align-items:center; justify-content:center; padding:18px; }
-  #lupa.abierta { display:flex; }
-  #lupa img { max-width:100%; max-height:88vh; object-fit:contain; border-radius:8px; }
-  #lupa .x { position:absolute; top:14px; right:16px; background:rgba(255,255,255,.16); border:0; color:#fff;
-             font-size:22px; width:40px; height:40px; border-radius:11px; cursor:pointer; }
+  #galeria {box-sizing:border-box;width:min(720px,96vw);max-height:94dvh;overflow:auto;border:0;border-radius:14px;background:#171421;color:white;padding:16px}
+  #galeria::backdrop {background:#14111cdb}
+  #galeria header,.galeria-nav {display:flex;align-items:center;justify-content:space-between;gap:12px;position:static;background:none;padding:0;color:inherit}
+  #galeria h2 {font-size:18px;margin:0;overflow-wrap:anywhere}
+  #galeria button {font:inherit;min-height:44px;border:0;border-radius:8px;padding:8px 12px;cursor:pointer}
+  #galeria button:disabled {opacity:.45}
+  #galeria-visor {height:min(55dvh,480px);display:grid;place-items:center;background:#09090b;margin:12px 0}
+  #galeria-visor img,#galeria-visor video {width:100%;height:100%;min-height:0;object-fit:contain}
+  button.foto {width:100%;padding:0;border:0;color:inherit;font:inherit;display:grid;place-items:center}
+  .abrir-pieza {font:inherit;text-align:left;border:0;padding:0;background:transparent;color:inherit;cursor:pointer}
+
   .cargando { text-align:center; color:var(--gris); padding:50px 20px; font-size:15px; }
 
   /* Buscador público: conserva la portada y usa solo existencias confirmadas. */
@@ -146,7 +151,11 @@
   </footer>
 </div>
 
-<div id="lupa" onclick="cerrarLupa()"><button class="x" onclick="cerrarLupa()">✕</button><img id="lupa-img" alt=""></div>
+<dialog id="galeria" aria-labelledby="galeria-nombre">
+  <header><h2 id="galeria-nombre"></h2><button type="button" onclick="cerrarGaleria()">Cerrar</button></header>
+  <div id="galeria-visor"></div>
+  <div class="galeria-nav"><button id="galeria-ant" onclick="mostrarMedio(posicion-1)">Anterior</button><span id="galeria-cuenta" role="status"></span><button id="galeria-sig" onclick="mostrarMedio(posicion+1)">Siguiente</button></div>
+</dialog>
 
 <script src="catalogo-stock.js?v=20261019-1"></script>
 <script src="catalogo-busqueda.js?v=20261019-1"></script>
@@ -268,15 +277,44 @@ function plano(x){ return String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''
 // que ocultaban una pieza real aunque ya estuviera disponible nuevamente.
 function seEnseña(f){ return !!f && !!f.familia; }
 
-function fotosDe(f){
-  var individual=(FICHAS[f._id] && FICHAS[f._id].media) || [];
-  var compartidas=(MEDIA[f.modelKey] && MEDIA[f.modelKey].media) || [];
-  var lista=individual.length?individual:compartidas;
-  // ⚠️ SOLO fotos. Un video se guarda como {kb, t:'video', url} y NO trae
-  //    miniatura (`web`/`hd`), así que la tarjeta salía en gris. Hay 155
-  //    videos cargados; sin este filtro se cuelan.
-  return lista.filter(function(a){ return a && a.t !== 'video' && (a.mini || a.web || a.hd); });
+function mediosDe(f){
+  function validos(lista){
+    return (Array.isArray(lista)?lista:[]).filter(m=>m && (m.t==='video' ? (m.url || m.web) : (m.mini || m.web || m.hd)));
+  }
+  var propios=validos(FICHAS[f._id]?.media);
+  return propios.length ? propios : validos(MEDIA[f.modelKey]?.media);
 }
+function fotosDe(f){ return mediosDe(f).filter(m=>m.t!=='video'); }
+function prioridadGaleria(f){
+  var medios=mediosDe(f);
+  return (medios.some(m=>m.t!=='video')?4:0)+(medios.some(m=>m.t==='video')?2:0)+(modeloDe(f)?1:0);
+}
+var piezaAbierta=null, posicion=0;
+function cerrarGaleria(){
+  var dlg=document.getElementById('galeria');
+  if(dlg.open) dlg.close();
+  piezaAbierta=null;
+  document.getElementById('galeria-visor').replaceChildren();
+}
+function mostrarMedio(indice){
+  var pieza=PZ[piezaAbierta];
+  if(!pieza){ cerrarGaleria(); return; }
+  var lista=mediosDe(Object.assign({},pieza,{_id:piezaAbierta}));
+  if(!lista.length){ cerrarGaleria(); return; }
+  posicion=Math.max(0,Math.min(indice,lista.length-1));
+  var m=lista[posicion], video=m.t==='video';
+  var nodo=document.createElement(video?'video':'img');
+  if(video){nodo.controls=true;nodo.playsInline=true;nodo.preload='metadata';}
+  else nodo.alt=document.getElementById('galeria-nombre').textContent;
+  nodo.src=video?(m.url||m.web):(m.hd||m.web||m.mini);
+  document.getElementById('galeria-visor').replaceChildren(nodo);
+  document.getElementById('galeria-cuenta').textContent=(video?'Video ':'Foto ')+(posicion+1)+' de '+lista.length;
+  document.getElementById('galeria-ant').disabled=posicion===0;
+  document.getElementById('galeria-sig').disabled=posicion===lista.length-1;
+}
+document.getElementById('galeria').addEventListener('close',()=>{
+  if(!document.getElementById('galeria').open) cerrarGaleria();
+});
 
 function pintar(){
   var app = document.getElementById('app');
@@ -285,6 +323,7 @@ function pintar(){
     wa('Hola, vi su catálogo de piezas y quiero preguntarles por una refacción.');
 
   if(!listo.piezas || !listo.media || !listo.fichas || !listo.revision || !conexion || !stockActual || stockActual.revision!==revisionInventario){ fallo(); return; }
+  if(piezaAbierta && !PZ[piezaAbierta]) cerrarGaleria();
   var consulta=document.getElementById('buscar-pieza').value.trim();
   if(consulta){ pintarBusqueda(app,consulta); return; }
   if(!fam){ medirPantalla('', ''); pintarFamilias(app); return; }
@@ -364,8 +403,7 @@ function tarjetasPiezas(piezas,porRelevancia){
     // El representante manda la foto Y el renglón de abajo: se prefiere uno
     // que tenga foto, y entre esos, uno que además traiga modelo.
     var act = grupos[k].f;
-    if((!fotosDe(act).length && fotosDe(f).length) ||
-       (fotosDe(f).length && !modeloDe(act) && modeloDe(f))) grupos[k].f = f;
+    if(prioridadGaleria(f)>prioridadGaleria(act)) grupos[k].f = f;
     grupos[k].n++;
   });
 
@@ -389,31 +427,31 @@ function tarjetasPiezas(piezas,porRelevancia){
         //    fotos subidas antes del 16 ago 2026 no la tienen: esas caen a la
         //    de 1600 px, que pesa 12 veces más pero se ve igual de bien.
         var foto = fotos[0] ? (fotos[0].mini || fotos[0].web || fotos[0].hd) : '';
-        var hd = fotos[0] ? (fotos[0].hd || fotos[0].web) : '';
+        var medios=mediosDe(f), videos=medios.filter(m=>m.t==='video').length;
+        var resumen=[fotos.length && (fotos.length+(fotos.length===1?' foto':' fotos')),videos && (videos+(videos===1?' video':' videos'))].filter(Boolean).join(' · ');
         var modelo = modeloDe(f);
         var nombre = nombreParaCliente(f, fam);
         // El renglón de abajo solo si dice algo que el título no traiga ya.
         var sub = (modelo && plano(nombre).indexOf(plano(modelo)) < 0) ? modelo : '';
-        var msg = !fotos.length
+        var msg = !medios.length
               ? 'Hola, me interesa: ' + nombre + (modelo ? ' — ' + modelo : '')
                 + '. En la página no tiene foto, ¿me pueden mandar una?'
               : 'Hola, me interesa: ' + nombre + (modelo ? ' — ' + modelo : '') + '. ¿Sigue disponible?';
         return '<div class="pz">'
-          + (foto
-              ? '<div class="foto" data-hd="' + esc(hd) + '">'
-                + '<img loading="lazy" src="' + esc(foto) + '" alt="' + esc(nombre) + '">'
-                + (fotos.length > 1 ? '<span class="mas">' + fotos.length + ' fotos</span>' : '')
-                + '</div>'
+          + (medios.length
+              ? '<button type="button" class="foto" data-galeria="'+esc(f._id)+'" aria-label="Ver galería de '+esc(nombre)+'">'
+                + (foto?'<img loading="lazy" src="'+esc(foto)+'" alt="">':'▶ Ver video')
+                + '<span class="mas">'+resumen+'</span></button>'
               : '<div class="sinfoto"><div class="ic">📷</div>'
                 + '<div class="tx">Todavía no le tomamos foto<br>— pero sí la tenemos</div></div>')
           + '<div class="cuerpo">'
-            + '<div class="t">' + esc(nombre) + '</div>'
+            + '<div class="t">' + (medios.length?'<button class="abrir-pieza" data-galeria="'+esc(f._id)+'">'+esc(nombre)+'</button>':esc(nombre)) + '</div>'
             + (sub ? '<div class="m">' + esc(sub) + '</div>' : '')
             + '<div><span class="cant">'+g.n+(g.n===1?' disponible':' disponibles')+'</span></div>'
             + '<a class="wa" target="_blank" rel="noopener"'
-              + ' data-ev="' + (fotos.length ? 'me_interesa' : 'pedir_foto') + '"'
+              + ' data-ev="' + (medios.length ? 'me_interesa' : 'pedir_foto') + '"'
               + ' data-fam="' + esc(fam.id) + '" data-pieza="' + esc(nombre) + '" href="'
-              + wa(msg) + '">' + (fotos.length ? '💬 Me interesa' : '💬 Pedir foto') + '</a>'
+              + wa(msg) + '">' + (medios.length ? '💬 Me interesa' : '💬 Pedir foto') + '</a>'
           + '</div></div>';
       }).join('')
     + '</div>';
@@ -444,11 +482,13 @@ document.getElementById('buscar-pieza').addEventListener('keydown',function(e){
 
 document.addEventListener('click', function(e){
   if(!e.target.closest) return;
-  var caja = e.target.closest('.foto[data-hd]');
-  if(caja){
-    verGrande(caja.getAttribute('data-hd'));
-    var tj = caja.closest('.pz');
-    medir('ver_foto', { pieza: (tj && tj.querySelector('.t')) ? tj.querySelector('.t').textContent : '' });
+  var caja=e.target.closest('[data-galeria]');
+  if(caja && PZ[caja.dataset.galeria]){
+    piezaAbierta=caja.dataset.galeria;
+    document.getElementById('galeria-nombre').textContent=caja.closest('.pz').querySelector('.t').textContent;
+    document.getElementById('galeria').showModal();
+    mostrarMedio(0);
+    medir('ver_foto',{pieza:document.getElementById('galeria-nombre').textContent});
   }
   // ⚠️ Este es EL número del catálogo: no hay carrito ni pago, el clic a
   //    WhatsApp es la conversión. Se distingue de dónde salió: pieza,
@@ -462,13 +502,6 @@ document.addEventListener('click', function(e){
     });
   }
 });
-function verGrande(url){
-  if(!url) return;
-  document.getElementById('lupa-img').src = url;
-  document.getElementById('lupa').classList.add('abierta');
-}
-function cerrarLupa(){ document.getElementById('lupa').classList.remove('abierta'); }
-document.addEventListener('keydown', function(e){ if(e.key === 'Escape') cerrarLupa(); });
 window.addEventListener('hashchange', function(){ pintar(); window.scrollTo(0, 0); });
 
 // ── Arranque ──────────────────────────────────────────────────────────
@@ -486,7 +519,7 @@ function fallo(){
     + 'Escríbenos y con gusto te decimos qué tenemos.</p>'
     + '<a class="wa" href="' + wa('Hola, quiero preguntar por una refacción.')
     + '" target="_blank" rel="noopener">💬 Escribir por WhatsApp</a></div>';
-  try{cerrarLupa();}catch(_){} // La limpieza visual nunca debe impedir retirar stock sin confirmar.
+  cerrarGaleria(); // La limpieza visual nunca debe impedir retirar stock sin confirmar.
 }
 // La lectura del stock también está condicionada por reglas a la revisión vigente.
 var stockRef=firebase.database().ref('catalogo_disponible');
