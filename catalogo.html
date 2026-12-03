@@ -289,26 +289,43 @@ function prioridadGaleria(f){
   var medios=mediosDe(f);
   return (medios.some(m=>m.t!=='video')?4:0)+(medios.some(m=>m.t==='video')?2:0)+(modeloDe(f)?1:0);
 }
-var piezaAbierta=null, posicion=0;
+function recursosGaleria(ids){
+  var vistos=new Set(), recursos=[];
+  function agregar(lista,origen){
+    if(!Array.isArray(lista))return;
+    for(const m of lista){
+      if(!m)continue;
+      var url=m.t==='video'?(m.url||m.web):(m.hd||m.web||m.mini);
+      if(!url || vistos.has(url))continue;
+      vistos.add(url);recursos.push({medio:m,origen:origen});
+    }
+  }
+  ids.forEach(function(id,i){
+    var f=PZ[id];
+    if(!f)return;
+    agregar(FICHAS[id]?.media,ids.length>1?'Ejemplar '+(i+1):'');
+    agregar(MEDIA[f.modelKey]?.media,'Del modelo');
+  });
+  return recursos;
+}
+var idsAbiertos=[], posicion=0;
 function cerrarGaleria(){
   var dlg=document.getElementById('galeria');
   if(dlg.open) dlg.close();
-  piezaAbierta=null;
+  idsAbiertos=[];
   document.getElementById('galeria-visor').replaceChildren();
 }
 function mostrarMedio(indice){
-  var pieza=PZ[piezaAbierta];
-  if(!pieza){ cerrarGaleria(); return; }
-  var lista=mediosDe(Object.assign({},pieza,{_id:piezaAbierta}));
+  var lista=recursosGaleria(idsAbiertos);
   if(!lista.length){ cerrarGaleria(); return; }
   posicion=Math.max(0,Math.min(indice,lista.length-1));
-  var m=lista[posicion], video=m.t==='video';
+  var m=lista[posicion].medio, video=m.t==='video';
   var nodo=document.createElement(video?'video':'img');
   if(video){nodo.controls=true;nodo.playsInline=true;nodo.preload='metadata';}
   else nodo.alt=document.getElementById('galeria-nombre').textContent;
   nodo.src=video?(m.url||m.web):(m.hd||m.web||m.mini);
   document.getElementById('galeria-visor').replaceChildren(nodo);
-  document.getElementById('galeria-cuenta').textContent=(video?'Video ':'Foto ')+(posicion+1)+' de '+lista.length;
+  document.getElementById('galeria-cuenta').textContent=(video?'Video ':'Foto ')+(posicion+1)+' de '+lista.length+(lista[posicion].origen?' · '+lista[posicion].origen:'');
   document.getElementById('galeria-ant').disabled=posicion===0;
   document.getElementById('galeria-sig').disabled=posicion===lista.length-1;
 }
@@ -323,7 +340,7 @@ function pintar(){
     wa('Hola, vi su catálogo de piezas y quiero preguntarles por una refacción.');
 
   if(!listo.piezas || !listo.media || !listo.fichas || !listo.revision || !conexion || !stockActual || stockActual.revision!==revisionInventario){ fallo(); return; }
-  if(piezaAbierta && !PZ[piezaAbierta]) cerrarGaleria();
+  if(idsAbiertos.some(id=>!PZ[id])) cerrarGaleria();
   var consulta=document.getElementById('buscar-pieza').value.trim();
   if(consulta){ pintarBusqueda(app,consulta); return; }
   if(!fam){ medirPantalla('', ''); pintarFamilias(app); return; }
@@ -398,12 +415,13 @@ function tarjetasPiezas(piezas,porRelevancia){
   piezas.forEach(function(f){
     var fam=familiasPorId[f.familia];
     var k = f.familia+'|'+nombreParaCliente(f, fam);
-    if(!grupos[k]) grupos[k] = { f:f, n:0, puntos:0 };
+    if(!grupos[k]) grupos[k] = { f:f, ids:[], n:0, puntos:0 };
     grupos[k].puntos=Math.max(grupos[k].puntos,f._busquedaPuntos||0);
     // El representante manda la foto Y el renglón de abajo: se prefiere uno
     // que tenga foto, y entre esos, uno que además traiga modelo.
     var act = grupos[k].f;
     if(prioridadGaleria(f)>prioridadGaleria(act)) grupos[k].f = f;
+    grupos[k].ids.push(f._id);
     grupos[k].n++;
   });
 
@@ -422,12 +440,16 @@ function tarjetasPiezas(piezas,porRelevancia){
 
   return '<div class="tarjetas">'
     + llaves.map(function(k){
-        var g = grupos[k], f = g.f, fam=familiasPorId[f.familia], fotos = fotosDe(f);
+        var g = grupos[k], f = g.f, fam=familiasPorId[f.familia], fotos;
         // ⚠️ Para el cuadrito se usa la MINIATURA (~32 KB) si ya existe. Las
         //    fotos subidas antes del 16 ago 2026 no la tienen: esas caen a la
         //    de 1600 px, que pesa 12 veces más pero se ve igual de bien.
-        var foto = fotos[0] ? (fotos[0].mini || fotos[0].web || fotos[0].hd) : '';
-        var medios=mediosDe(f), videos=medios.filter(m=>m.t==='video').length;
+        var ids=[f._id].concat(g.ids.filter(id=>id!==f._id));
+        var medios=recursosGaleria(ids).map(r=>r.medio);
+        fotos=medios.filter(m=>m.t!=='video');
+        var foto=fotos[0] ? (fotos[0].mini || fotos[0].web || fotos[0].hd) : '';
+        var videos=medios.length-fotos.length;
+        var atributoGrupo=esc(JSON.stringify(ids));
         var resumen=[fotos.length && (fotos.length+(fotos.length===1?' foto':' fotos')),videos && (videos+(videos===1?' video':' videos'))].filter(Boolean).join(' · ');
         var modelo = modeloDe(f);
         var nombre = nombreParaCliente(f, fam);
@@ -439,13 +461,13 @@ function tarjetasPiezas(piezas,porRelevancia){
               : 'Hola, me interesa: ' + nombre + (modelo ? ' — ' + modelo : '') + '. ¿Sigue disponible?';
         return '<div class="pz">'
           + (medios.length
-              ? '<button type="button" class="foto" data-galeria="'+esc(f._id)+'" aria-label="Ver galería de '+esc(nombre)+'">'
+              ? '<button type="button" class="foto" data-galeria="'+atributoGrupo+'" aria-label="Ver galería de '+esc(nombre)+'">'
                 + (foto?'<img loading="lazy" src="'+esc(foto)+'" alt="">':'▶ Ver video')
                 + '<span class="mas">'+resumen+'</span></button>'
               : '<div class="sinfoto"><div class="ic">📷</div>'
                 + '<div class="tx">Todavía no le tomamos foto<br>— pero sí la tenemos</div></div>')
           + '<div class="cuerpo">'
-            + '<div class="t">' + (medios.length?'<button class="abrir-pieza" data-galeria="'+esc(f._id)+'">'+esc(nombre)+'</button>':esc(nombre)) + '</div>'
+            + '<div class="t">' + (medios.length?'<button class="abrir-pieza" data-galeria="'+atributoGrupo+'">'+esc(nombre)+'</button>':esc(nombre)) + '</div>'
             + (sub ? '<div class="m">' + esc(sub) + '</div>' : '')
             + '<div><span class="cant">'+g.n+(g.n===1?' disponible':' disponibles')+'</span></div>'
             + '<a class="wa" target="_blank" rel="noopener"'
@@ -483,8 +505,9 @@ document.getElementById('buscar-pieza').addEventListener('keydown',function(e){
 document.addEventListener('click', function(e){
   if(!e.target.closest) return;
   var caja=e.target.closest('[data-galeria]');
-  if(caja && PZ[caja.dataset.galeria]){
-    piezaAbierta=caja.dataset.galeria;
+  if(caja){
+    idsAbiertos=JSON.parse(caja.dataset.galeria).filter(id=>PZ[id]);
+    if(!idsAbiertos.length)return;
     document.getElementById('galeria-nombre').textContent=caja.closest('.pz').querySelector('.t').textContent;
     document.getElementById('galeria').showModal();
     mostrarMedio(0);

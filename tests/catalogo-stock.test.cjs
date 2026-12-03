@@ -40,8 +40,14 @@ function io(data,actual=null){let cloud=structuredClone(data),dest=structuredClo
  n++;console.log('OK foto individual tiene prioridad y modelo sirve de respaldo');
  const foto={t:'foto',hd:'https://example.test/foto.jpg'}, video={t:'video',url:'https://example.test/video.mp4'};
  c.FICHAS.a.media=[foto,video];assert.deepEqual(Array.from(c.mediosDe({_id:'a',modelKey:'modelo'})),[foto,video]);
- c.FICHAS.a.media=[video];const tarjeta=c.tarjetasPiezas([{...S.construir(base).piezas.a,_id:'a'}]);
- assert.match(tarjeta,/data-galeria="a"/);assert.match(tarjeta,/1 video/);assert(!tarjeta.includes('Todavía no le tomamos foto'));n++;
+ c.FICHAS.a.media=[video];c.PZ=S.construir(base).piezas;const tarjeta=c.tarjetasPiezas([{...S.construir(base).piezas.a,_id:'a'}]);
+ assert.match(tarjeta,/data-galeria="\[&quot;a&quot;\]"/);assert.match(tarjeta,/1 video/);assert(!tarjeta.includes('Todavía no le tomamos foto'));n++;
+ c.PZ={a:{familia:'motores'},b:{familia:'motores',modelKey:'modelo'}};
+ c.FICHAS={a:{media:[foto]},b:{media:[video]}};
+ c.MEDIA={modelo:{media:[foto]}};
+ assert.deepEqual(Array.from(c.recursosGaleria(['a','b']),r=>r.medio),[foto,video]);
+ const grupo=c.tarjetasPiezas(Object.entries(c.PZ).map(([id,p])=>({...p,_id:id})));
+ assert.match(grupo,/1 foto · 1 video/);n++;console.log('OK archivos de dos ejemplares y fotos compartidas sin duplicados');
  const emit=(path,v)=>listeners[path]({val:()=>structuredClone(v)});
  emit('.info/connected',true);emit('inventario_patio/_ts',100);emit('media_modelo',{});assert(!els.app.innerHTML.includes('disponibles para venta'));n++;
  emit('catalogo_disponible',S.construir(base));
