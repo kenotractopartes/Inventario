@@ -638,6 +638,7 @@ div:has(>#buscador-piezas-todo),div:has(>#filtro-camiones){max-width:760px!impor
 html[data-inv-tema] body,html[data-inv-tema] .card-header,html[data-inv-tema] .re-fam,html[data-inv-tema] .re-suelta,html[data-inv-tema] #filtros-familia,html[data-inv-tema] header,html[data-inv-tema] #ens-detalle{background:var(--inv-bg-fff)!important;color:var(--inv-fg-17140f)!important}
 html[data-inv-tema] .card-title,html[data-inv-tema] .card-meta,html[data-inv-tema] .re-modelo,html[data-inv-tema] #info-busqueda,html[data-inv-tema] #ens-detalle dt{color:var(--inv-fg-17140f)!important}
 header>div:first-child,header>div:nth-child(2){width:auto!important;flex:0 1 auto} .ensayo-aside:not(:has(button:not(.solo-editor))) {min-width:0}
+html[data-inv-tema] #view-buscar h2,html[data-inv-tema] #view-camiones h3,html[data-inv-tema] .re-precio span,html[data-inv-tema] .re-precio .badge,html[data-inv-tema] .re-precio small,html[data-inv-tema] .re-filtros summary,html[data-inv-tema] #patio-total,html[data-inv-tema] .re-suelta [style*="font-size:15px"],html[data-inv-tema] .re-modelo span,html[data-inv-tema] #sync-estado{color:var(--inv-fg-17140f)!important}
 @media print{body{padding-left:0!important}}
 
 </style>
@@ -5729,7 +5730,6 @@ function renderCamiones() {
   const totalDesm = DATA.camiones.filter(c => c.desmantelado).length;
   // Lo de Ricardo no es inventario de patio: es material para publicidad.
   const totalPiezas = DATA.piezas.filter(p => !p.vendida && !p.desarmado && !esSoloContenido(p)).length;
-  pintarPortadasPatio();
   document.getElementById('contador-camiones').innerHTML = `${totalActivos} camión(es) activo(s)${totalDesm ? ` · ${totalDesm} desmantelado(s)` : ''} · ${totalPiezas} pieza(s) en patio`;
   if (typeof actualizarBannerDormidas === 'function') actualizarBannerDormidas();
 
