@@ -13,6 +13,8 @@
   function closeViewer() {
     if (!viewer) return;
     var old = viewer; viewer = null;
+    if (old.conversion) old.conversion.terminate();
+    if (old.mp4Url) URL.revokeObjectURL(old.mp4Url);
     release(old.querySelector('video')); old.close(); old.remove();
   }
   function openVideo(url, label, poster) {
@@ -40,8 +42,42 @@
     dialog.addEventListener('cancel', function (e) { e.preventDefault(); closeViewer(); });
     dialog.addEventListener('click', function (e) { if (e.target === dialog) closeViewer(); });
     document.body.appendChild(dialog); viewer = dialog; dialog.showModal();
-    // Se reproduce solo después del toque/clic, nunca al abrir la carpeta.
-    var play = video.play(); if (play && play.catch) play.catch(function () {});
+    // El menú Descargar del navegador guarda el recurso del reproductor.
+    // Mientras se prepara, se permite ver el original si podemos ocultar su descarga.
+    var nativeMenu = video.controlsList && video.controlsList.supports('nodownload');
+    function play() { var attempt = video.play(); if (attempt) attempt.catch(function () {}); }
+    if (nativeMenu) { video.controlsList.add('nodownload'); play(); }
+    else { video.removeAttribute('src'); video.load(); }
+    status.textContent = 'Preparando MP4 para descargar…';
+    function failed() {
+      if (viewer !== dialog) return;
+      if (dialog.conversion) dialog.conversion.terminate();
+      dialog.conversion = null;
+      status.textContent = 'No se pudo preparar el MP4. Puedes volver a abrir el video para reintentar o ver el original.';
+    }
+    try {
+      var worker = new Worker('inventario-mp4-worker.js?v=1');
+      dialog.conversion = worker;
+      worker.onerror = failed;
+      worker.onmessage = function (event) {
+        if (viewer !== dialog) return;
+        var data = event.data;
+        if (data.failed) { failed(); return; }
+        if (!data.file) { status.textContent = 'Preparando MP4 para descargar… ' + data.percent + '%'; return; }
+        worker.terminate(); dialog.conversion = null;
+        var position = video.currentTime || 0;
+        var resume = !nativeMenu || (!video.paused && !video.ended);
+        dialog.mp4Url = URL.createObjectURL(new File([data.file], label + '.mp4', {type:'video/mp4'}));
+        video.onloadedmetadata = function () {
+          if (position > 0 && position < video.duration) video.currentTime = position;
+          if (resume) play();
+        };
+        video.src = dialog.mp4Url;
+        if (nativeMenu) video.controlsList.remove('nodownload');
+        status.textContent = 'MP4 listo. Usa Descargar en el menú del video.';
+      };
+      worker.postMessage({url:url});
+    } catch (_) { failed(); }
   }
   function disposeThumbnails() {
     var old = current; current = null;

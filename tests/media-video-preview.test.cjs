@@ -3,7 +3,7 @@ const path=require('path');
 function env(){
  const all=[],timers=new Set();let observer;
  class E{
-  constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.isConnected=true;this.className='';this.events={};this.duration=5;this.videoWidth=640;this.videoHeight=360;this.readyState=4;all.push(this)}
+  constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.isConnected=true;this.className='';this.events={};this.controlsList={supports:()=>true,add:()=>{},remove:()=>{}};this.duration=5;this.videoWidth=640;this.videoHeight=360;this.readyState=4;all.push(this)}
   append(...xs){this.children.push(...xs)} appendChild(x){this.append(x)} prepend(x){this.children.unshift(x)}
   setAttribute(k,v){this[k]=v} removeAttribute(k){delete this[k]} remove(){this.isConnected=false}
   pause(){this.paused=true} load(){this.loads=(this.loads||0)+1} play(){return Promise.resolve()}
