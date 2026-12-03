@@ -557,6 +557,90 @@
   }
 </style>
 <link rel="stylesheet" href="inventario-mobile.css?v=20260928-1">
+<style>
+:root{--ens-azul:#15384e;--ens-fondo:#f6f5ef;--ens-borde:#ccd6d9}
+body,html{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;background:var(--inv-bg-f2efe9,var(--ens-fondo));color:var(--inv-fg-17140f,#182f41)}
+header{position:relative;background:#162f44;border:0;border-top:4px solid #f0b843;padding:8px max(15px,calc((100vw - 1410px)/2));gap:6px!important}
+header>div:first-child,header>div:nth-child(2){gap:5px!important}
+header .btn-hdr{font:650 12px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:7px 9px;min-height:33px;white-space:nowrap;border-radius:6px;}
+#modo-badge{white-space:nowrap}nav{top:0;position:sticky;border-radius:0;box-shadow:0 1px 0 #d2d9db}
+#ensayo-marca{display:flex;align-items:center;gap:8px;color:#1b4965;font-weight:750;font-size:14px}
+#ensayo-marca img{width:47px;height:39px;object-fit:contain}
+.ensayo-tit{margin:8px 0 16px;display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ensayo-tit h1{font:740 clamp(29px,3.6vw,48px)/1.1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.045em}
+.ensayo-tit small{font-size:13px;font-weight:650;color:#456570}
+.ensayo-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(208px,23%);gap:24px;align-items:start}
+.ensayo-aside{border:1px solid var(--ens-borde);background:var(--inv-bg-fff,white);padding:16px;border-radius:12px}
+.ensayo-aside h3,.ensayo-grid h3{margin:0 0 14px}
+.ensayo-aside .btn{min-height:39px!important;white-space:normal;text-align:left;font:650 13px/1.32 system-ui!important;border-width:1px!important;border-radius:7px}
+#view-camiones #inv-accesos-inicio{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:13px!important}
+#view-camiones #inv-accesos-inicio [data-inv-acceso]{min-width:0;width:100%;margin:0!important;border:1px solid #cbd4d9!important;background:var(--inv-bg-fff,white)!important;color:var(--inv-fg-17140f,#162f44)!important;border-radius:10px;text-align:left;white-space:normal;overflow:hidden;padding:0 12px 10px!important;font:720 16px/1.25 system-ui!important;text-transform:none;box-shadow:0 2px 4px #1c394514}
+#inv-accesos-inicio [data-inv-acceso]::before{content:'';display:block;height:clamp(78px,8vw,118px);margin:0 -12px 8px;border-top:4px solid var(--acento,#8bb1c9);background:#e4e9e9 var(--foto,none) center/cover no-repeat;}
+#inv-accesos-inicio [data-inv-acceso]::after{content:attr(data-cuenta);display:block;margin-top:3px;font:500 12px/1.3 system-ui;color:var(--inv-fg-666,#486172)}
+#view-camiones #inv-accesos-inicio [data-inv-acceso="fotos"],#view-camiones #inv-accesos-inicio [data-inv-acceso="sin-fotos"]{padding:9px 10px!important;font-size:13px!important;min-height:34px!important}
+#inv-accesos-inicio [data-inv-acceso="fotos"]::before,#inv-accesos-inicio [data-inv-acceso="sin-fotos"]::before,#inv-accesos-inicio [data-inv-acceso="fotos"]::after,#inv-accesos-inicio [data-inv-acceso="sin-fotos"]::after{display:none}
+button:focus-visible,a:focus-visible{outline:3px solid #2089c7;outline-offset:2px}
+.modal,.card,.pieza-item{border-radius:10px}.modal h3{font-family:inherit}.pieza-item{border:1px solid var(--ens-borde);margin-bottom:8px}
+.pieza-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.pieza-actions button{border-radius:6px;min-height:30px}
+.ens-ficha-link{font:650 12px system-ui;color:#135e87;background:#eff6fa;border:1px solid #bcd3e0;border-radius:5px;padding:5px 9px;margin:3px 3px 5px 0;cursor:pointer}
+#ens-detalle,#demo-externo,#ens-factura{margin:auto;padding:24px;border:1px solid #bdcbd1;border-radius:14px;width:min(560px,94vw);max-height:84dvh;overflow:auto;color:#163449;background:#fff;box-shadow:0 12px 66px #10283833}
+dialog::backdrop{background:#10283888}#ens-detalle dl{display:grid;grid-template-columns:minmax(84px,1fr) 1.7fr;margin:16px 0;gap:6px 12px;font-size:14px}#ens-detalle dt{color:#526b78}#ens-detalle dd{overflow-wrap:anywhere}.ens-img{width:100%;height:160px;object-fit:contain;background:#edf1f2;border-radius:8px}
+@media(max-width:900px){.ensayo-grid{grid-template-columns:1fr}.ensayo-aside{margin-bottom:14px}}
+@media(max-width:767px){.ensayo-tit{margin:9px 0 13px}.ensayo-grid{gap:8px}#view-camiones #inv-accesos-inicio{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}header{padding:5px 9px}header .eng{height:40px;width:42px}.eng-panel button{min-height:42px}.ensayo-aside .btn{min-height:42px!important}.modal .pieza-item>div:first-child{flex-wrap:wrap}.pieza-actions{max-width:100%;justify-content:flex-start}.modal .pieza-actions .btn{min-height:38px!important}#eng-panel-izq{max-height:72dvh;overflow:auto}.ensayo-tit small{font-size:12px}#ens-detalle{padding:17px}}
+
+body{--ink:#152f3c;--edge:#cad6d8;--tint:#e4f1ed;--deep:#124e4c;--surface:#fff;background:#f0f4f3;color:var(--ink)}
+body>header{background:#fff;border:0;border-bottom:1px solid var(--edge);padding:9px 18px;box-shadow:none}
+body>header .btn-hdr,body>header .eng{background:#f0f5f4!important;border:1px solid #cbd9d7!important;color:#214641!important;border-radius:8px;box-shadow:none!important;font:650 12px/1.25 system-ui;padding:7px 9px}
+body>header .piz-btn{background:#fff2d8!important;border-color:#e8ca84!important;color:#664814!important}
+#sync-estado{color:#365750!important}#modo-badge{background:#edf5ee!important}
+body>nav{background:#123033;border:0;gap:4px;padding:6px;scrollbar-width:thin}
+body>nav button[data-view]{font:600 13px/1.2 system-ui!important;letter-spacing:0;text-transform:none;border:0!important;border-radius:8px;color:#d5e6e2;background:transparent}
+body>nav button[data-view].active{background:#c7eee1;color:#103c33}body>nav button[data-view]:hover{background:#315452;color:white}
+@media(min-width:1000px){body{padding-left:155px}body>nav{box-sizing:border-box;position:fixed;inset:0 auto 0 0;width:155px;height:100vh;max-width:none;display:flex;flex-flow:column;align-items:stretch;justify-content:start;padding:23px 10px;z-index:40;overflow:auto;margin:0}body>nav::before{content:'MAGAÑA';font:850 20px/1.3 system-ui;letter-spacing:.05em;color:#fff;padding:0 10px 22px;margin-bottom:8px;border-bottom:1px solid #43605e}body>nav button[data-view]{flex:0 0 auto;width:100%;text-align:left;padding:12px}body>main{max-width:1480px;margin:auto;padding:24px clamp(17px,2.5vw,42px)}}
+#view-buscar h2,#view-camiones h3{font-family:system-ui;letter-spacing:-.035em;text-transform:none;color:var(--ink)!important;border:0}
+#inv-piezas-titulo{font:760 clamp(26px,3vw,40px)/1.12 system-ui!important;padding:0!important}
+#info-busqueda{border:0;background:transparent;padding:0;color:#526865;font:500 14px/1.4 system-ui}
+#filtros-familia{display:block;border:1px solid var(--edge);border-radius:14px;background:white;padding:16px;box-shadow:0 2px 4px #153e3909}
+#inv-filtros-rapidos,#filtros-familia>div:has(#buscador-piezas-todo){border-bottom:0!important;margin:0 0 12px!important;padding:0!important}
+#filtros-familia h3{display:none}
+#filtros-familia .filter-chip{background:#eff4f3!important;color:#274846!important;border:1px solid #cbd9d7!important;border-radius:20px;font:620 12px/1.1 system-ui!important;min-height:32px;padding:7px 12px}
+#filtros-familia .filter-chip.active{background:#134f4a!important;color:white!important;border-color:#134f4a!important}
+.re-filtros{border-top:1px solid #dde7e5;padding-top:10px}.re-filtros summary{cursor:pointer;font:650 13px system-ui;color:#20574f}.re-filtros[open] summary{margin-bottom:10px}
+div:has(>#buscador-piezas-todo),div:has(>#filtro-camiones){max-width:760px!important;border:1px solid #a3bbb7;background:#fff;border-radius:12px;padding:4px 6px}
+#buscador-piezas-todo,#filtro-camiones{border:0!important;background:transparent!important;color:#163737!important;padding:9px!important}
+#btn-limpiar-piezas,button[onclick="limpiarBuscador()"]{border:0;background:#eaf2ef;color:#23423b;border-radius:8px}
+#resultados-busqueda{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#resultados-busqueda>*{grid-column:1/-1}#resultados-busqueda>.re-fam:not(:has(.piezas-list)){grid-column:auto}
+#resultados-busqueda .re-fam{background:white;border:1px solid var(--edge);border-radius:13px;margin:0!important;box-shadow:none}
+.re-fam>.card-header{background:white!important;min-height:64px;gap:8px;padding:12px!important;border:0;flex-wrap:wrap}
+.re-fam .card-title{font:700 18px/1.15 system-ui;color:#153c3b}.re-fam .card-meta{font:500 12px/1.45 system-ui;color:#516667}
+.re-fam>.card-header>div:first-child:before,.re-thumb{content:'';height:42px;width:53px;flex:0 0 53px;border-radius:8px;background:#e9f1ed var(--imagen,none) center/cover no-repeat}
+.re-fam>.card-header>div:first-child:not([style*='--imagen']):before,.re-thumb:not([style*='--imagen']){content:'▰';display:grid;place-items:center;color:#568477;font:24px system-ui}
+.re-fam>.card-header>div:first-child>span:first-child{font-size:11px!important}
+.re-fam .badge-count{background:#e6f1ec;color:#265242;border-radius:20px}
+#resultados-busqueda .piezas-list{padding:0 10px!important}
+#resultados-busqueda .pieza-item,#lista-camiones .re-suelta{box-shadow:none;border:0!important;border-top:1px solid var(--edge)!important;background:white;border-radius:0!important;margin:0!important;padding:13px 10px}
+#lista-camiones .re-suelta{border-inline:1px solid var(--edge)!important}
+.re-suelta>div,.re-fila>div:first-child{align-items:center!important;gap:14px!important}
+.re-suelta>div>div:last-child,.re-fila .pieza-actions{flex-direction:row!important;flex-wrap:wrap;gap:5px!important;align-items:center}
+.re-suelta>div>div:first-of-type{min-width:0}
+.re-fila .btn,.re-suelta .btn{padding:6px 9px!important;min-height:31px;border:1px solid #c9d9d4!important;border-radius:7px!important;background:#f3f7f6!important;color:#24483f!important;font:630 12px/1.15 system-ui!important}
+.re-fila .btn-success,.re-suelta .btn-success{background:#17594c!important;color:white!important}
+.re-fila .btn-danger,.re-suelta .btn-danger{color:#973a38!important;background:#fff7f6!important}
+.re-fila [style*="font-size:20px"]{font:700 16px/1.3 system-ui!important}
+.re-suelta [style*="font-size:15px"]{color:#24665d!important}
+@media(max-width:760px){#resultados-busqueda{grid-template-columns:1fr}.re-suelta>div,.re-fila>div:first-child{display:grid!important;grid-template-columns:minmax(0,1fr)}.re-suelta .re-thumb{display:none}.re-fam .card-header{gap:5px}#filtros-familia{padding:12px}body>nav button[data-view]{min-height:38px}}
+.re-modelo{padding:0;border:0;text-align:left;background:transparent;color:#174a47;cursor:pointer;font:700 16px/1.35 system-ui}.re-modelo span{font-size:12px;color:#537c78}.re-modelo:hover{text-decoration:underline}
+.re-precio{min-width:94px;padding-inline:10px}.re-precio small{display:block;font:550 11px/1.4 system-ui;color:#526964}.re-precio .badge,.re-precio span{background:transparent!important;color:#163f37!important;font:720 15px/1.5 system-ui!important;padding:0!important}
+@media(min-width:1100px){body>header>div:nth-child(-n+2){gap:3px!important}body>header .btn-hdr{font-size:11px;padding:6px 7px}}
+@media(max-width:760px){.re-fila>div:first-child:has(.re-precio){grid-template-columns:minmax(0,1fr) auto}.re-fila .pieza-actions{grid-column:1/-1}.re-precio{min-width:0;padding:0}}
+
+html[data-inv-tema] body,html[data-inv-tema] .card-header,html[data-inv-tema] .re-fam,html[data-inv-tema] .re-suelta,html[data-inv-tema] #filtros-familia,html[data-inv-tema] header,html[data-inv-tema] #ens-detalle{background:var(--inv-bg-fff)!important;color:var(--inv-fg-17140f)!important}
+html[data-inv-tema] .card-title,html[data-inv-tema] .card-meta,html[data-inv-tema] .re-modelo,html[data-inv-tema] #info-busqueda,html[data-inv-tema] #ens-detalle dt{color:var(--inv-fg-17140f)!important}
+header>div:first-child,header>div:nth-child(2){width:auto!important;flex:0 1 auto} .ensayo-aside:not(:has(button:not(.solo-editor))) {min-width:0}
+@media print{body{padding-left:0!important}}
+
+</style>
 </head>
 <!-- ══════════════════════════════════════════════════════════════════════
      🔴 ESPERAR A QUE CARGUE (27 ago 2026)
@@ -820,6 +904,7 @@ mostrarEstadoAcceso('pending');
   <button class="btn btn-mini solo-editor" style="margin-left:10px; background:var(--inv-bg-185fa5,#185FA5); color:var(--inv-fg-fff,#fff); border-color:var(--inv-line-185fa5,#185FA5);" onclick="sincronizarChasisConMaura()">🔄 Actualizar con lo de Maura</button>
 </div>
 
+<dialog id="ens-detalle"><h2>Ficha de pieza</h2><div class="patio-especificaciones"></div><button class="btn" data-fotos>Fotos y videos</button> <button class="btn" onclick="this.closest('dialog').close()">Volver a la lista</button></dialog>
 <main>
 
 <!-- INICIO + CAMIONES UNIFICADOS -->
@@ -838,6 +923,8 @@ mostrarEstadoAcceso('pending');
   </div>
 
 
+  <div class="ensayo-tit"><h1>Inventario de patio</h1><small id="patio-total"></small></div>
+  <div class="ensayo-grid"><div>
   <h3 id="inv-inicio-titulo" style="margin-top:0;">Ver todas las piezas de:</h3>
   <div id="inv-accesos-inicio" class="btn-grid btn-grid-mini" style="margin-bottom:18px">
     <button class="btn btn-mini" style="background:var(--inv-bg-ffe9a8,#ffe9a8); color:var(--inv-fg-1a1a1a,#1a1a1a); border-color:var(--inv-line-d4a017,#d4a017);" data-inv-acceso="motores" onclick="verTodasPiezas('motores')">Motor</button>
@@ -855,6 +942,7 @@ mostrarEstadoAcceso('pending');
   <!-- Envueltos para poder esconderlos CON su espacio en el celular
        (allá viven dentro del engrane de la derecha). En computadora los
        envoltorios no hacen nada y todo se ve igual que siempre. -->
+  </div><aside class="ensayo-aside"><h3>Operaciones de patio</h3>
   <div id="wrap-camion-nuevo" class="solo-editor">
     <button class="btn btn-block" style="background:var(--inv-bg-fff,#fff); border:2px solid var(--inv-line-1a1a1a,#1a1a1a); color:var(--inv-fg-1a1a1a,#1a1a1a); font-weight:800;" onclick="openCamionModal()">🚛 Registrar Camión Nuevo 🚛</button>
     <div style="height: 10px"></div>
@@ -884,6 +972,7 @@ mostrarEstadoAcceso('pending');
   </div>
   </div>
 
+  </aside></div>
   <h3 style="margin-top:24px">Buscador de Piezas y Camiones</h3>
   <div style="display:flex; gap:8px; align-items:center; max-width:640px;">
     <input type="text" id="filtro-camiones" placeholder="🔍 Buscar folio, marca, serie, VIN, motor..." oninput="sincroBuscador(this)" style="flex:1; min-width:0;">
@@ -5550,6 +5639,36 @@ function coincideBusqueda(texto, consulta){
   });
 }
 
+function mostrarFichaPatio(id) {
+  const pieza = DATA.piezas.find(p => p.id === id);
+  if (!pieza) return;
+  const dialogo = document.getElementById('ens-detalle');
+  dialogo.querySelector('h2').textContent = pieza.modelo || 'Ficha de pieza';
+  dialogo.querySelector('.patio-especificaciones').innerHTML = detalleDePiezas([pieza]).join('');
+  dialogo.querySelector('button[data-fotos]').onclick = () => { dialogo.close(); abrirFotosPieza(id); };
+  dialogo.showModal();
+}
+function pintarPortadasPatio() {
+  const piezas = DATA.piezas.filter(p => !p.vendida && !p.desarmado);
+  document.getElementById('patio-total').textContent = piezas.filter(p => !esSoloContenido(p)).length + ' piezas en patio';
+  for (const boton of document.querySelectorAll('#inv-accesos-inicio [data-inv-acceso]')) {
+    const familia = boton.dataset.invAcceso;
+    if (!FAMILIAS.some(f => f.id === familia)) continue;
+    const filas = piezas.filter(p => p.familia === familia);
+    boton.dataset.cuenta = filas.length + (filas.length === 1 ? ' pieza' : ' piezas');
+    let url = '';
+    for (const p of filas) {
+      const key = _modelKey(p);
+      const medios = (key && MEDIA_MODELO[key]?.media?.length ? MEDIA_MODELO[key].media : PUB[p.id]?.media) || [];
+      if (!Array.isArray(medios)) continue;
+      const foto = medios.find(m => m && m.t !== 'video' && (m.mini || m.web || m.hd || m.url));
+      if (foto) {url = foto.mini || foto.web || foto.hd || foto.url;break;}
+    }
+    const fondo = typeof url === 'string' && url.startsWith('https://') ? 'url(' + JSON.stringify(url) + ')' : 'none';
+    boton.style.setProperty('--foto', fondo);
+    document.documentElement.style.setProperty('--foto-'+familia, fondo);
+  }
+}
 function renderCamiones() {
   // Cajita de "Productos Apartados" (arriba del inicio, si hay 1 o más)
   if (typeof renderApartados === 'function') renderApartados();
@@ -5610,6 +5729,7 @@ function renderCamiones() {
   const totalDesm = DATA.camiones.filter(c => c.desmantelado).length;
   // Lo de Ricardo no es inventario de patio: es material para publicidad.
   const totalPiezas = DATA.piezas.filter(p => !p.vendida && !p.desarmado && !esSoloContenido(p)).length;
+  pintarPortadasPatio();
   document.getElementById('contador-camiones').innerHTML = `${totalActivos} camión(es) activo(s)${totalDesm ? ` · ${totalDesm} desmantelado(s)` : ''} · ${totalPiezas} pieza(s) en patio`;
   if (typeof actualizarBannerDormidas === 'function') actualizarBannerDormidas();
 
@@ -5667,8 +5787,8 @@ function renderCamiones() {
       const qrBtn = '';   // (QR de Drive viejo eliminado jul 2026)
 
       return `
-        <div class="card" style="background:var(--inv-bg-fff,#fff); border:3px solid var(--inv-line-e67e22,#e67e22); border-radius:8px;">
-          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+        <div class="card re-suelta">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;"><span class="re-thumb" aria-hidden="true" style="--imagen:var(--foto-${f?.id || 'otros'},none)"></span>
             <div style="flex:1; min-width:0;">
               <div style="font-size:15px; font-weight:800; color:var(--inv-fg-e67e22,#e67e22);">${f?.nombreSingular || 'Pieza'}${_alertaHuerfano(p)}${estadoInyBadge(p)}${badgeApartada(p)}</div>
               <div style="margin-top:6px;">${lineasDetalle}</div>
@@ -7123,7 +7243,7 @@ function renderPiezaItemConCamion(p) {
     <div class="pieza-item" style="display:block; ${p.vendida ? 'opacity:0.55' : ''} ${p.bajoPedido ? 'border-left:4px solid var(--inv-line-c9a24b,#c9a24b); background:var(--inv-bg-fdfaf0,#fdfaf0);' : ''}">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
         <div style="flex:1;">
-          <div style="font-size:18px; font-weight:900; color:var(--inv-fg-1a1a1a,#1a1a1a);">${escapeHtml(p.modelo || '')}${p.familia === 'cortes' && p.folioInterno ? ' · Folio ' + escapeHtml(p.folioInterno) : ''}${precio}${_alertaHuerfano(p)}${estadoInyBadge(p)}${badgeApartada(p)}${p.bajoPedido ? ' <span class="badge" style="background:var(--inv-bg-c9a24b,#c9a24b);">Bajo pedido</span>' : ''}</div>
+          <button class="ens-ficha-link" data-pieza="${escapeHtml(String(p.id))}" onclick="mostrarFichaPatio(this.dataset.pieza)">Ver ficha</button><div style="font-size:18px; font-weight:900; color:var(--inv-fg-1a1a1a,#1a1a1a);">${escapeHtml(p.modelo || '')}${p.familia === 'cortes' && p.folioInterno ? ' · Folio ' + escapeHtml(p.folioInterno) : ''}${precio}${_alertaHuerfano(p)}${estadoInyBadge(p)}${badgeApartada(p)}${p.bajoPedido ? ' <span class="badge" style="background:var(--inv-bg-c9a24b,#c9a24b);">Bajo pedido</span>' : ''}</div>
           <div style="font-size:13px; color:var(--inv-fg-777,#777); margin-top:2px;">${extras}${p.vendida ? ' · <strong style="color:'+colorEstadoPieza(p)+'">'+txtEstadoPieza(p)+'</strong>' : ''}</div>
           ${origenCorteInfo(p)}
         ${avisosDatosCorte(p)}
@@ -9369,6 +9489,7 @@ function limpiarBuscador(){
 
 // Contadores de los botones "📷 Fotos" y "Sin fotos" del Inicio.
 function actualizarContadorFotosInicio(){
+  pintarPortadasPatio();
   var con = 0, sin = 0;
   DATA.piezas.forEach(function(p){
     if(!p || p.vendida || p.desarmado) return;
@@ -9458,13 +9579,13 @@ function renderBusqueda() {
     ((_filtroFotos || _filtroSinFotos)
       ? '<div style="margin:-6px 0 14px;"><input type="text" id="buscador-fotos" placeholder="🔍 Buscar aquí dentro (modelo, serie, folio...)" value="' + String(_busVal).replace(/"/g,'&quot;') + '" oninput="filtrarFotosTexto(this.value)" style="width:100%; max-width:520px; padding:12px 14px; font-size:16px; border:2px solid var(--inv-line-185fa5,#185FA5); border-radius:8px;"></div>'
       : '') +
-    '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+    '<details class="re-filtros" ' + (window.familiasPatioAbiertas ? 'open' : '') + ' ontoggle="window.familiasPatioAbiertas=this.open"><summary>Elegir familia</summary><div style="display:flex;gap:6px;flex-wrap:wrap">' +
       FAMILIAS.map(f => {
         const isActive = _filtroFamilia === f.id;
         const styleColor = isActive ? '' : `style="background:${f.color}; border-color:${f.color};"`;
         return `<button class="filter-chip ${isActive ? 'active' : ''}" ${styleColor} onclick="setFiltro('${f.id}')">${f.nombreSingular || f.nombre}</button>`;
       }).join('') +
-    '</div>';
+    '</div></details>';
 
   // Panel de filtros SOLO cuando estás en la familia Chasis.
   if (_filtroFamilia === 'chasis') filtros.innerHTML += panelFiltrosChasis();
@@ -9555,7 +9676,7 @@ function _renderResultadosBusqueda() {
   } else if (_filtroSinFotos) {
     info.innerHTML = `<strong>${piezas.length}</strong> pieza(s) <strong style="color:var(--inv-fg-185fa5,#185FA5);">SIN FOTOS</strong>${_filtroFotosTexto ? ` que coinciden con "<strong>${escapeHtml(_filtroFotosTexto)}</strong>"` : ' — a estas les falta foto. Toca 📷 en una pieza para subirlas.'}`;
   } else {
-    info.innerHTML = `Mostrando: <strong>${piezas.length}</strong> pieza(s) en patio` +
+    info.innerHTML = `<strong>${piezas.length}</strong> registros en esta vista` +
       (_qPz ? ` que coinciden con "<strong>${escapeHtml(_buscaPzTexto)}</strong>"` : '');
   }
 
@@ -9637,9 +9758,9 @@ function _renderResultadosBusqueda() {
       : '';
 
     return `
-      <div class="card" style="padding:0; overflow:hidden; margin-bottom:14px;">
+      <div class="card re-fam" style="padding:0; overflow:hidden; margin-bottom:14px;">
         <div class="card-header" ${headerClick}>
-          <div style="display:flex; align-items:center; gap:10px;">
+          <div style="display:flex; align-items:center; gap:10px;--imagen:var(--foto-${f?.id || 'otros'},none)">
             ${flecha}
             <div>
               <div class="card-title">${g.titulo || f?.nombre || g.familia}</div>
@@ -9671,7 +9792,7 @@ function _renderResultadosBusqueda() {
             } else {
               cuerpoPieza = `
                 <div style="flex:1;">
-                  <div style="font-size:20px; font-weight:900; color:var(--inv-fg-1a1a1a,#1a1a1a); letter-spacing:-0.3px;">${numeroArnesBadge(p)}${escapeHtml(p.modelo || '')} ${precio}${estadoInyBadge(p)}${p.familia === RIC_FAM ? _ricBadge(p) : ''}</div>
+                  <div style="font-size:20px; font-weight:900; color:var(--inv-fg-1a1a1a,#1a1a1a); letter-spacing:-0.3px;">${numeroArnesBadge(p)}<button class="re-modelo" data-pieza="${escapeHtml(String(p.id))}" onclick="mostrarFichaPatio(this.dataset.pieza)">${escapeHtml(p.modelo || 'Ver ficha')} ↗</button>${estadoInyBadge(p)}${p.familia === RIC_FAM ? _ricBadge(p) : ''}</div>
                   <div style="font-size:13px; color:var(--inv-fg-777,#777); margin-top:3px;">
                     ${p.motor ? `Motor ${escapeHtml(p.motor)}` : ''}${extras ? (p.motor ? ' · ' : '') + extras : ''}
                   </div>
@@ -9681,9 +9802,10 @@ function _renderResultadosBusqueda() {
             }
 
             return `
-              <div class="pieza-item" style="display:block; ${p.apartada ? 'border-left:4px solid var(--inv-line-7e57c2,#7e57c2); background:var(--inv-bg-f8f5fd,#f8f5fd);' : (p.bajoPedido ? 'border-left:4px solid var(--inv-line-c9a24b,#c9a24b); background:var(--inv-bg-fdfaf0,#fdfaf0);' : (p.familia === RIC_FAM ? _ricEstiloFila(p) : ''))}">
+              <div class="pieza-item re-fila" style="display:block; ${p.apartada ? 'border-left:4px solid var(--inv-line-7e57c2,#7e57c2); background:var(--inv-bg-f8f5fd,#f8f5fd);' : (p.bajoPedido ? 'border-left:4px solid var(--inv-line-c9a24b,#c9a24b); background:var(--inv-bg-fdfaf0,#fdfaf0);' : (p.familia === RIC_FAM ? _ricEstiloFila(p) : ''))}">
                 <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
                   ${cuerpoPieza}
+                  ${precio && !(fam && (fam.tieneInfoMotor || fam.tieneFichaTecnica || fam.tieneAnioSerie)) ? `<div class="re-precio"><small>Precio</small>${precio}</div>` : ''}
                   <div class="pieza-actions">
                     ${badgeApartada(p)}
                     ${p.bajoPedido ? '<span class="badge" style="background:var(--inv-bg-c9a24b,#c9a24b);">Bajo pedido</span>' : ''}
