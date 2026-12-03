@@ -806,6 +806,11 @@ html[data-inv-tema] #view-buscar h2,html[data-inv-tema] #view-camiones h3,html[d
   <!-- Las dos cajitas que se abren. Viven aquí adentro para poder colgarse
        del encabezado; en pantalla grande nunca se muestran. -->
   <div class="eng-panel izq" id="eng-panel-izq">
+    <button onclick="engCerrar(); alTeclear('semAbrirRaul')">🚦 ¿Ya cayó?</button>
+    <button onclick="engCerrar(); alTeclear('abrirEnvios')">📦 Envíos</button>
+    <button onclick="engCerrar(); alTeclear('abrirSat')">🔎 Buscador SAT</button>
+    <button onclick="engCerrar(); alTeclear('abrirBurrito')">🫏 El Burrito Feliz</button>
+    <button onclick="engCerrar(); document.getElementById('btn-inv-tema').click()">✏️ Colores y accesos</button>
     <button onclick="engCerrar(); alTeclear('pizAbrir')">📋 Pendientes</button>
 <button class="solo-editor" onclick="engCerrar(); alTeclear('abrirSalidas')">🧰 Salidas de taller</button>
 <button id="eng-dormidas" onclick="engCerrar(); verDormidas()">🐌 Dormidas</button>
