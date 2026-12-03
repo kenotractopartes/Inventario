@@ -26,6 +26,7 @@
   header .sub { font-size: 11px; text-transform: uppercase; letter-spacing: 2px; color: #c9a24b; margin-top: 2px; }
   .visor { position: relative; width: 100%; background: #000; border-radius: 12px; overflow: hidden; min-height: 240px; display: flex; align-items: center; justify-content: center; }
   .visor img, .visor video { width: 100%; max-height: 68vh; object-fit: contain; display: block; }
+  .video-estado { margin-top: 6px; color: #d8cbaa; font: 13px/1.4 Arial, sans-serif; }
   .contador { position: absolute; bottom: 10px; right: 12px; background: rgba(0,0,0,0.65); color: #fff; font-size: 12px; padding: 3px 10px; border-radius: 12px; font-family: Arial, sans-serif; }
   .cinta-vendido { position: absolute; top: 12px; left: 12px; z-index: 3; background: #c0392b; color: #fff; font-family: Arial, sans-serif; font-size: 14px; font-weight: 800; letter-spacing: 2px; padding: 7px 16px; border-radius: 5px; box-shadow: 0 3px 12px rgba(0,0,0,0.5); }
   .aviso-vendido { margin-top: 12px; background: #2b1a17; border: 1px solid #7d3b31; border-left: 4px solid #c0392b; border-radius: 8px; padding: 13px 16px; font-size: 15px; color: #f0d9d5; line-height: 1.55; }
@@ -82,7 +83,9 @@
   </div>
 </div>
 
+<script src="media-video-preview.js?v=20261203-2"></script>
 <script>
+var stopPreparing = null;
 var DB_URL = 'https://inventario-julio-26-default-rtdb.firebaseio.com';
 var ficha = null, idx = 0;
 
@@ -120,6 +123,7 @@ function mostrarError(msg){
 }
 
 function render(){
+  if (stopPreparing) { stopPreparing(); stopPreparing = null; }
   var f = ficha;
   var media = (f.media || []).filter(function(m){ return m && (m.web || m.url); });
   document.title = (f.titulo || 'Pieza') + ' · Tracto Partes Magaña';
@@ -132,11 +136,12 @@ function render(){
       '<div class="visor">' +
         (f.desarmado ? '<span class="cinta-vendido">DESARMADO</span>' : (f.vendida ? '<span class="cinta-vendido">VENDIDO</span>' : '')) +
         (esVideo
-          ? '<video src="' + esc(m.url || m.web) + '" controls playsinline preload="metadata"></video>'
+          ? '<video src="' + esc(m.url || m.web) + '" controls controlslist="nodownload" playsinline preload="metadata"></video>'
           : '<img src="' + esc(m.web || m.url) + '" alt="' + esc(f.titulo || 'Foto de la pieza') + '">') +
         (media.length > 1 ? '<button class="flecha izq" onclick="mover(-1)" aria-label="Anterior">‹</button><button class="flecha der" onclick="mover(1)" aria-label="Siguiente">›</button>' : '') +
         '<span class="contador">' + (idx + 1) + ' / ' + media.length + '</span>' +
       '</div>' +
+      (esVideo ? '<p class="video-estado" role="status"></p>' : '') +
       (media.length > 1
         ? '<div class="tiras">' + media.map(function(mm, i){
             var mini = mm.t === 'video'
@@ -189,6 +194,14 @@ function render(){
         }).join('') + '</div>'
       : '') +
     btnHD;
+  if (actual && actual.t === 'video') {
+    var player = document.querySelector('.visor video');
+    var status = document.querySelector('.video-estado');
+    if (window.InventarioVideoPreview) {
+      var name = InventarioVideoPreview.downloadName(f.titulo, media, media.indexOf(actual));
+      stopPreparing = InventarioVideoPreview.prepareDownload(player, actual.url || actual.web, name, status, false);
+    } else status.textContent = 'Recarga la ficha para preparar la descarga en MP4.';
+  }
 }
 
 function mover(d){

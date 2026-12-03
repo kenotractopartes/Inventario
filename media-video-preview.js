@@ -13,11 +13,10 @@
   function closeViewer() {
     if (!viewer) return;
     var old = viewer; viewer = null;
-    if (old.conversion) old.conversion.terminate();
-    if (old.mp4Url) URL.revokeObjectURL(old.mp4Url);
+    if (old.stopPreparing) old.stopPreparing();
     release(old.querySelector('video')); old.close(); old.remove();
   }
-  function openVideo(url, label, poster) {
+  function openVideo(url, label, poster, filename) {
     closeViewer();
     var dialog = document.createElement('dialog');
     if (typeof dialog.showModal !== 'function') { window.open(url, '_blank', 'noopener'); return; }
@@ -42,42 +41,59 @@
     dialog.addEventListener('cancel', function (e) { e.preventDefault(); closeViewer(); });
     dialog.addEventListener('click', function (e) { if (e.target === dialog) closeViewer(); });
     document.body.appendChild(dialog); viewer = dialog; dialog.showModal();
-    // El menú Descargar del navegador guarda el recurso del reproductor.
-    // Mientras se prepara, se permite ver el original si podemos ocultar su descarga.
-    var nativeMenu = video.controlsList && video.controlsList.supports('nodownload');
+    dialog.stopPreparing = prepareDownload(video, url, filename, status, true);
+  }
+  function downloadName(title, media, index) {
+    var clean = String(title || '').normalize('NFC').replace(/[<>:"/\\|?*\x00-\x1f\x7f]/g, ' ')
+      .replace(/\s+/g, ' ').trim().replace(/^[. ]+|[. ]+$/g, '').slice(0, 85) || 'Pieza';
+    var clips = media.filter(function (m) { return m && m.t === 'video'; });
+    var suffix = clips.length > 1 ? ' - Video ' + (clips.indexOf(media[index]) + 1) : '';
+    return clean + suffix + '.mp4';
+  }
+  function prepareDownload(video, url, filename, status, autoplay) {
+    var worker, objectUrl, stopped = false;
+    var menu = video.controlsList && video.controlsList.supports('nodownload');
     function play() { var attempt = video.play(); if (attempt) attempt.catch(function () {}); }
-    if (nativeMenu) { video.controlsList.add('nodownload'); play(); }
-    else { video.removeAttribute('src'); video.load(); }
+    if (menu) video.controlsList.add('nodownload');
+    if (autoplay) play();
     status.textContent = 'Preparando MP4 para descargar…';
     function failed() {
-      if (viewer !== dialog) return;
-      if (dialog.conversion) dialog.conversion.terminate();
-      dialog.conversion = null;
-      status.textContent = 'No se pudo preparar el MP4. Puedes volver a abrir el video para reintentar o ver el original.';
+      if (stopped) return;
+      if (worker) worker.terminate();
+      worker = null;
+      status.textContent = 'No se pudo preparar el MP4. Vuelve a abrir el video para reintentar.';
     }
     try {
-      var worker = new Worker('inventario-mp4-worker.js?v=1');
-      dialog.conversion = worker;
+      worker = new Worker('inventario-mp4-worker.js?v=1');
       worker.onerror = failed;
       worker.onmessage = function (event) {
-        if (viewer !== dialog) return;
+        if (stopped || !worker) return;
         var data = event.data;
         if (data.failed) { failed(); return; }
         if (!data.file) { status.textContent = 'Preparando MP4 para descargar… ' + data.percent + '%'; return; }
-        worker.terminate(); dialog.conversion = null;
+        worker.terminate();
+        worker = null;
         var position = video.currentTime || 0;
-        var resume = !nativeMenu || (!video.paused && !video.ended);
-        dialog.mp4Url = URL.createObjectURL(new File([data.file], label + '.mp4', {type:'video/mp4'}));
+        var resume = !video.paused && !video.ended;
+        objectUrl = URL.createObjectURL(data.file);
+        // Chrome toma el nombre sugerido de Descargar del título del elemento video.
+        video.title = filename;
         video.onloadedmetadata = function () {
           if (position > 0 && position < video.duration) video.currentTime = position;
           if (resume) play();
         };
-        video.src = dialog.mp4Url;
-        if (nativeMenu) video.controlsList.remove('nodownload');
-        status.textContent = 'MP4 listo. Usa Descargar en el menú del video.';
+        video.src = objectUrl;
+        if (menu) video.controlsList.remove('nodownload');
+        status.textContent = 'MP4 listo. ' + filename;
       };
       worker.postMessage({url:url});
     } catch (_) { failed(); }
+    return function () {
+      stopped = true;
+      if (worker) worker.terminate();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      video.onloadedmetadata = null;
+    };
   }
   function disposeThumbnails() {
     var old = current; current = null;
@@ -125,7 +141,7 @@
     timer = setTimeout(function () { finish(null); }, 20000);
     document.body.appendChild(video); video.src = url; video.load();
   }
-  function mount(root, media) {
+  function mount(root, media, title) {
     disposeThumbnails();
     if (viewer && !media.some(function (m) { return m.t === 'video' && source(m.url) === viewer.dataset.videoUrl; })) closeViewer();
     var state = { stopped: false, jobs: new Set(), queue: [], running: 0, observer: null };
@@ -151,11 +167,11 @@
       button.dataset.videoUrl = url;
       var label = 'Video ' + (index + 1);
       button.setAttribute('aria-label', 'Ver ' + label.toLowerCase());
-      button.onclick = function () { openVideo(url, label, cache.get(url)); };
+      button.onclick = function () { openVideo(url, label, cache.get(url), downloadName(title, media, index)); };
       if (cache.has(url)) paint(button, cache.get(url));
       else if (state.observer) state.observer.observe(button);
       else enqueue(button);
     });
   }
-  window.InventarioVideoPreview = { mount: mount, dispose: dispose };
+  window.InventarioVideoPreview = { mount: mount, dispose: dispose, prepareDownload: prepareDownload, downloadName: downloadName };
 })();
