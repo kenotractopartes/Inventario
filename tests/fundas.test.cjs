@@ -30,12 +30,12 @@ function environment(){
   guardar(){c.writes++},writes:0,toast(m){c.messages.push(m)},messages:[],alert(m){c.messages.push(m)},
   avisarFallaGuardado(m,e){throw e},closeModal(){},openModal(){},playDing(){},refrescarVistaActual(){},pushUndo(){},publicarFicha(){},_modelKey:()=>'',
   _filtroFamilia:'fundas',_filtroLibras:null,_filtroModelo:null,_buscaPzTexto:'',_filtroSinPrecio:false,_filtroBajoPedido:false,_filtroApartadas:false,_filtroFotos:false,_filtroSinFotos:false,
-  FAM_CON_MARCA_CAMION:[],ARNES_ZONAS:[],_acordeonesAbiertos:new Set(),esFamiliaReparacion:()=>false,
+  FAM_CON_MARCA_CAMION:[],ARNES_ZONAS:[],segmentoPorFamilia:new Map(),esFamiliaReparacion:()=>false,
   RIC_FAM:'ricardo',formatExtras:()=>'',numeroArnesBadge:()=>'',estadoInyBadge:()=>'',estadoInyBotones:()=>'',estadoIny:()=>'',puedeFacturarse:()=>false,botonFotos:()=>'',renderBusqueda(){},fechaCorta:()=>'',piezaDetalles:()=>'',detallePieza:()=>'',precioBadge:()=>'',badgeApartada:()=>'',botonApartar:()=>'',mediaDePieza:()=>[],familiaLlevaFotos:()=>true
  };
  vm.createContext(c);
  for(const name of ['FAMILIAS','FAMILIAS_SIN_ESTADO','ESTADOS_PIEZA','EXCEL_HEADERS','FAM_CON_FILTRO_PROPIO'])vm.runInContext(declaration(name),c);
- for(const name of ['getBotonesFamilia','familiaLlevaEstado','seleccionarFamilia','guardarPieza','editarPieza','guardarEdicionPieza','parsearPrecioRange','_folioClave','piezaConFolio','avisoFolioRepetido','_librasDeTexto','librasDePieza','_fmtLibras','panelFiltroLibras','setFiltro','columnasImprimir','valorColumna','excelFilaDe','_renderResultadosBusqueda'])vm.runInContext(func(name),c);
+ for(const name of ['getBotonesFamilia','familiaLlevaEstado','seleccionarFamilia','guardarPieza','editarPieza','guardarEdicionPieza','parsearPrecioRange','_folioClave','piezaConFolio','avisoFolioRepetido','_librasDeTexto','librasDePieza','_fmtLibras','baseFiltrosFamilia','segmentosFamilia','panelFiltroLibras','setFiltro','columnasImprimir','valorColumna','excelFilaDe','_renderResultadosBusqueda'])vm.runInContext(func(name),c);
  return {c,nodes,fill(values){for(const [id,value] of Object.entries(values)){assert(nodes.has(id),id);nodes.get(id).value=value;}}};
 }
 let passed=0;function test(name,fn){fn();console.log('PASS',name);passed++;}

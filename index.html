@@ -7546,8 +7546,7 @@ function conteoInyectores(){
   };
 }
 // Filtro por estado dentro de la familia Inyectores (toca el contador para ver solo esos)
-var _filtroEstadoIny = null;
-function filtrarEstadoIny(e){ _filtroEstadoIny = (_filtroEstadoIny === e) ? null : e; if (typeof renderBusqueda === 'function') renderBusqueda(); }
+const segmentoPorFamilia = new Map();
 
 // ============================================================
 // ESPACIO USADO EN LA NUBE (fotos y video) — jul 2026
@@ -9037,8 +9036,14 @@ function setFiltroLibras(v){
 }
 // Panel del filtro por libraje. Solo salen los librajes que HAY en esa
 // familia en ese momento — nunca un catálogo fijo.
+function baseFiltrosFamilia(familia) {
+  const texto = _buscaPzTexto.trim().toLowerCase();
+  return DATA.piezas.filter(p => p && p.familia === familia && !p.vendida && !p.desarmado &&
+    (!texto || coincideBusqueda(textoBuscablePieza(p), texto)) &&
+    (!FAM_CON_MARCA_CAMION.includes(familia) || !_filtroTextoFam || coincideBusqueda(textoBuscablePieza(p), _filtroTextoFam)));
+}
 function panelFiltroLibras(fam){
-  var base = DATA.piezas.filter(function(p){ return p && !p.vendida && !p.desarmado && p.familia === fam; });
+  var base = baseFiltrosFamilia(fam);
   var cuenta = {};
   base.forEach(function(p){ var l = librasDePieza(p); cuenta[l] = (cuenta[l] || 0) + 1; });
   if (_filtroLibras !== null && !(_filtroLibras in cuenta)) cuenta[_filtroLibras] = 0;
@@ -9099,7 +9104,7 @@ function panelFiltroModelo(fam){
   if(_filtroModelo !== null && !(_filtroModelo in g)) g[_filtroModelo] = { n: 0, votos: {} };
   var conModelo = Object.keys(g).filter(function(k){ return k !== ''; });
   // Con un solo modelo el desplegable no ayuda: sería un botón que no hace nada.
-  if(conModelo.length < 2) return '';
+  if(_filtroModelo === null && Object.keys(g).length < 2) return '';
   var texto = function(k){
     var v = g[k].votos, mejor = '', max = -1;
     Object.keys(v).forEach(function(t){ if(v[t] > max){ max = v[t]; mejor = t; } });
@@ -9190,6 +9195,8 @@ function filtrarTextoFam(v){ _filtroTextoFam = (v || '').toLowerCase().trim(); r
 function buscarEnPiezas(v){
   _buscaPzTexto = v || '';
   _pintarAvisoBusca();
+  const opciones = document.getElementById('opciones-de-familia');
+  if (_filtroFamilia && opciones) opciones.innerHTML = opcionesDeFamilia();
   _renderResultadosBusqueda();
 }
 // Prende o apaga el rojo. Se llama al teclear Y al repintar la caja, porque
@@ -9206,15 +9213,14 @@ function limpiarBuscaPiezas(){ _buscaPzTexto = ''; renderBusqueda(); }
 // Las piezas de la familia que ya pasaron el filtro de marca. De aquí sale
 // el desplegable de modelos, para que solo enseñe lo que de verdad queda.
 function _basePorMarca(fam){
-  return DATA.piezas.filter(function(p){
-    if(!p || p.vendida || p.familia !== fam) return false;
+  return baseFiltrosFamilia(fam).filter(function(p){
     if(FAM_CON_MARCA_CAMION.indexOf(fam) !== -1 && _filtroMarcaCam !== null &&
        marcaCamionDe(p) !== _filtroMarcaCam) return false;
     return true;
   });
 }
 function panelMarcaYBuscador(fam){
-  var todas = DATA.piezas.filter(function(p){ return p && !p.vendida && !p.desarmado && p.familia === fam; });
+  var todas = baseFiltrosFamilia(fam);
   var cuenta = {};
   todas.forEach(function(p){ var mk = marcaCamionDe(p); cuenta[mk] = (cuenta[mk] || 0) + 1; });
   if(_filtroMarcaCam !== null && !(_filtroMarcaCam in cuenta)) cuenta[_filtroMarcaCam] = 0;
@@ -9242,7 +9248,8 @@ function setFiltroArnesZona(v){ _filtroArnesZona = v; renderBusqueda(); }
 function setFiltroArnesTipo(v){ _filtroArnesTipo = v; renderBusqueda(); }
 // Panel con los filtros del cuarto de arneses (Zona + Tipo).
 function panelFiltrosArnes(){
-  const cuenta = (fn) => DATA.piezas.filter(p => p && !p.vendida && p.familia === 'arneses' && fn(p)).length;
+  const base = baseFiltrosFamilia('arneses');
+  const cuenta = fn => base.filter(fn).length;
   const btn = (label, activo, onclick, colorOn) => {
     const style = activo
       ? ('background:' + colorOn + ';color:var(--inv-fg-fff,#fff);border-color:' + colorOn + ';')
@@ -9250,11 +9257,13 @@ function panelFiltrosArnes(){
     return '<button onclick="' + onclick + '" style="padding:9px 12px;border-radius:6px;border:2px solid;font-weight:700;cursor:pointer;font-size:13px;' + style + '">' + label + '</button>';
   };
   const zonas = ARNES_ZONAS.map(z => {
-    const n = cuenta(p => ((p.extras && p.extras.zonaArnes) || '') === z.id);
+    const n = cuenta(p => ((p.extras && p.extras.zonaArnes) || '') === z.id && (_filtroArnesTipo === null || p.extras?.tipoArnes === _filtroArnesTipo));
+    if (!n && _filtroArnesZona !== z.id) return '';
     return btn('📍 ' + z.nombre + (n ? ' (' + n + ')' : ''), _filtroArnesZona === z.id, "setFiltroArnesZona('" + z.id + "')", '#b06a2e');
   }).join('');
   const tipos = ARNES_TIPOS.map(t => {
-    const n = cuenta(p => ((p.extras && p.extras.tipoArnes) || '') === t.id);
+    const n = cuenta(p => ((p.extras && p.extras.tipoArnes) || '') === t.id && (_filtroArnesZona === null || p.extras?.zonaArnes === _filtroArnesZona));
+    if (!n && _filtroArnesTipo !== t.id) return '';
     return btn(t.nombre + (n ? ' (' + n + ')' : ''), _filtroArnesTipo === t.id, "setFiltroArnesTipo('" + t.id + "')", '#185FA5');
   }).join('');
   return '<div style="background:var(--inv-bg-fff4ee,#fff4ee);border:2px solid var(--inv-line-e2a882,#e2a882);border-radius:10px;padding:12px;margin-bottom:14px;">' +
@@ -9300,7 +9309,7 @@ function marcaDeFiltro(p){
   return t;
 }
 function anioDeFiltro(p){
-  return (((p && (p['año'] || (p.extras||{}).fichaAño)) || '') + '').trim();
+  return (((p && ((p.extras||{}).fichaAño || p['año'] || p.camionAño)) || '') + '').trim();
 }
 function setFiltroChasisMarca(v){
   _filtroChasisMarca = (v === '__TODOS__') ? null : (v === '__VACIO__' ? '' : v);
@@ -9323,17 +9332,23 @@ function setFiltroChasisBaja(v){
 // trae los años que existen en Freightliner: nunca escoges algo que dé cero.
 // El valor que está escogido se deja aunque quede en cero, para que la lista
 // no brinque debajo del cursor.
+const consecutivoDeFiltro = p => p.extras?.consecutivo || '';
+const bajaDeFiltro = p => p.extras?.baja || '';
+
+function cuentaChasis(saca) {
+  const filtros = [[consecutivoDeFiltro, _filtroChasisConsec], [bajaDeFiltro, _filtroChasisBaja],
+    [marcaDeFiltro, _filtroChasisMarca], [anioDeFiltro, _filtroChasisAnio]];
+  const cuenta = Object.create(null);
+  for (const pieza of baseFiltrosFamilia('chasis')) {
+    if (!filtros.every(([campo, valor]) => campo === saca || valor === null || campo(pieza) === valor)) continue;
+    const valor = saca(pieza);
+    cuenta[valor] = (cuenta[valor] || 0) + 1;
+  }
+  return cuenta;
+}
+
 function _opcionesChasis(saca, valorActual, etiquetaTodos){
-  const base = DATA.piezas.filter(p => p && !p.vendida && p.familia === 'chasis');
-  const pasaOtros = (p) => {
-    if (_filtroChasisConsec !== null && ((p.extras && p.extras.consecutivo) || '') !== _filtroChasisConsec) return false;
-    if (_filtroChasisBaja !== null && ((p.extras && p.extras.baja) || '') !== _filtroChasisBaja) return false;
-    if (saca !== marcaDeFiltro && _filtroChasisMarca !== null && marcaDeFiltro(p) !== _filtroChasisMarca) return false;
-    if (saca !== anioDeFiltro && _filtroChasisAnio !== null && anioDeFiltro(p) !== _filtroChasisAnio) return false;
-    return true;
-  };
-  const cuenta = {};
-  base.filter(pasaOtros).forEach(p => { const v = saca(p); cuenta[v] = (cuenta[v] || 0) + 1; });
+  const cuenta = cuentaChasis(saca);
   if (valorActual !== null && !(valorActual in cuenta)) cuenta[valorActual] = 0;   // no brincar
   const total = Object.keys(cuenta).reduce((s,k) => s + cuenta[k], 0);
   // Los años de mayor a menor; las marcas de más a menos piezas.
@@ -9348,17 +9363,16 @@ function _opcionesChasis(saca, valorActual, etiquetaTodos){
           + '>' + escapeHtml(k) + ' (' + cuenta[k] + ')</option>';
   });
   if ('' in cuenta) html += '<option value="__VACIO__"' + (valorActual === '' ? ' selected' : '')
-                          + '>— sin ' + (esAnio ? 'año' : 'marca') + ' — (' + cuenta[''] + ')</option>';
+                          + '>— sin ' + (esAnio ? 'año' : saca === marcaDeFiltro ? 'marca' : 'consecutivo') + ' — (' + cuenta[''] + ')</option>';
   return html;
 }
 
 // Panel con los filtros de chasis (Marca + Año + Consecutivo + Baja federal).
 function panelFiltrosChasis(){
-  const consecOpts =
-    '<option value="__TODOS__"' + (_filtroChasisConsec === null ? ' selected' : '') + '>— Todos los consecutivos —</option>' +
-    '<option value="__VACIO__"' + (_filtroChasisConsec === '' ? ' selected' : '') + '>— sin definir —</option>' +
-    CONSECUTIVOS_TPM.map(o => '<option' + (_filtroChasisConsec === o ? ' selected' : '') + '>' + escapeHtml(o) + '</option>').join('');
+  const consecOpts = _opcionesChasis(consecutivoDeFiltro, _filtroChasisConsec, '— Todos los consecutivos —');
+  const bajas = cuentaChasis(bajaDeFiltro);
   const btnBaja = (label, val, colorOn) => {
+    if (val !== null && !bajas[val] && _filtroChasisBaja !== val) return '';
     const active = _filtroChasisBaja === val;
     const style = active
       ? ('background:' + colorOn + ';color:var(--inv-fg-fff,#fff);border-color:' + colorOn + ';')
@@ -9389,22 +9403,22 @@ function panelFiltrosChasis(){
     '</div>' +
   '</div>';
 }
-const _acordeonesAbiertos = new Set();
 
 function toggleApartadasFiltro() {
+  segmentoPorFamilia.clear();
   _filtroApartadas = !_filtroApartadas;
   _filtroFamilia = null;
   _filtroSinPrecio = false;
   _filtroBajoPedido = false;
   _filtroFotos = false;
   _filtroSinFotos = false;
-  _acordeonesAbiertos.clear();
   renderBusqueda();
 }
 
 // Filtro "📷❌ SIN FOTOS": las piezas a las que todavía les falta foto.
 // Es la lista de trabajo de Irving.
 function toggleSinFotosFiltro() {
+  segmentoPorFamilia.clear();
   _filtroSinFotos = !_filtroSinFotos;
   _filtroFamilia = null;
   _filtroSinPrecio = false;
@@ -9412,7 +9426,6 @@ function toggleSinFotosFiltro() {
   _filtroApartadas = false;
   _filtroFotos = false;
   _filtroFotosTexto = '';
-  _acordeonesAbiertos.clear();
   renderBusqueda();
   if (_filtroSinFotos) setTimeout(function(){ try { document.getElementById('buscador-fotos').focus(); } catch(e){} }, 80);
 }
@@ -9420,6 +9433,7 @@ function toggleSinFotosFiltro() {
 // Filtro "📷 FOTOS": ver todas las piezas que YA tienen fotos/video,
 // con su buscador propio para encontrar una rápido.
 function toggleFotosFiltro() {
+  segmentoPorFamilia.clear();
   _filtroFotos = !_filtroFotos;
   _filtroFamilia = null;
   _filtroSinPrecio = false;
@@ -9427,7 +9441,6 @@ function toggleFotosFiltro() {
   _filtroApartadas = false;
   _filtroSinFotos = false;
   _filtroFotosTexto = '';
-  _acordeonesAbiertos.clear();
   renderBusqueda();
   if (_filtroFotos) setTimeout(function(){ try { document.getElementById('buscador-fotos').focus(); } catch(e){} }, 80);
 }
@@ -9535,24 +9548,63 @@ function actualizarContadorFotosInicio(){
   if(b) b.textContent = sin ? ' (' + sin + ')' : '';
 }
 
-function toggleAcordeonFamilia(famId) {
-  if (_acordeonesAbiertos.has(famId)) {
-    _acordeonesAbiertos.delete(famId);
-  } else {
-    _acordeonesAbiertos.add(famId);
+function abrirFamiliaEnPiezas(familia) {
+  setFiltro(familia);
+  document.getElementById('filtros-familia').scrollIntoView({block:'start'});
+}
+
+function segmentosFamilia(familia, piezas) {
+  if (!esFamiliaReparacion(familia)) return '';
+  const segmentos = [
+    ['reconstruido', 'en venta', 'var(--inv-fg-2e7d46,#2e7d46)'],
+    ['core', 'core', 'var(--inv-fg-c9a24b,#946810)'],
+    ['reparacion', 'en reparación', 'var(--inv-fg-2980b9,#2980b9)']
+  ];
+  const seleccion = segmentoPorFamilia.get(familia);
+  const limpiar = seleccion && !piezas.some(p => estadoIny(p) === seleccion)
+    ? ` · <button type="button" onclick="event.stopPropagation();segmentoPorFamilia.delete('${familia}');renderBusqueda()">Quitar filtro de estado</button>` : '';
+  return segmentos.map(([estado, etiqueta, color]) => {
+    const cantidad = piezas.filter(p => estadoIny(p) === estado).length;
+    if (!cantidad) return '';
+    return ` · <button type="button" aria-pressed="${segmentoPorFamilia.get(familia) === estado}" style="border:0;background:transparent;padding:2px;color:${color};font:inherit;font-weight:700;cursor:pointer;text-decoration:${segmentoPorFamilia.get(familia) === estado ? 'underline' : 'none'}" onclick="event.stopPropagation();seleccionarSegmentoFamilia('${familia}','${estado}')">${cantidad} ${estado === 'core' && cantidad > 1 ? 'cores' : etiqueta}</button>`;
+  }).join('') + limpiar;
+}
+
+function seleccionarSegmentoFamilia(familia, estado) {
+  if (!_filtroFamilia && !_filtroApartadas && !_filtroFotos && !_filtroSinFotos && !_filtroBajoPedido && !_filtroSinPrecio) {
+    abrirFamiliaEnPiezas(familia);
   }
+  if (segmentoPorFamilia.get(familia) === estado) segmentoPorFamilia.delete(familia);
+  else segmentoPorFamilia.set(familia, estado);
   renderBusqueda();
 }
 
 function toggleBajoPedidoFiltro() {
+  segmentoPorFamilia.clear();
   _filtroBajoPedido = !_filtroBajoPedido;
   _filtroFamilia = null;
   _filtroSinPrecio = false;
   _filtroApartadas = false;
   _filtroFotos = false;
   _filtroSinFotos = false;
-  _acordeonesAbiertos.clear();
   renderBusqueda();
+}
+
+function opcionesDeFamilia() {
+  let html = '';
+  // Panel de filtros SOLO cuando estás en la familia Chasis.
+  if (_filtroFamilia === 'chasis') html += panelFiltrosChasis();
+  if (_filtroFamilia === 'diferenciales' || _filtroFamilia === 'mancuernas' || _filtroFamilia === 'fundas') html += panelFiltroLibras(_filtroFamilia);
+  // Panel de filtros SOLO cuando estás en la familia Arneses (zona del cuarto + tipo).
+  if (_filtroFamilia === 'arneses') html += panelFiltrosArnes();
+  // Cofres y Puertas: buscador propio + marca de camión, ARRIBA del de modelos.
+  if (_filtroFamilia && FAM_CON_MARCA_CAMION.indexOf(_filtroFamilia) !== -1)
+    html += panelMarcaYBuscador(_filtroFamilia);
+  // El desplegable de modelos: en todas las familias excepto las que ya
+  // traen un filtro hecho a la medida de su naturaleza.
+  if (_filtroFamilia && FAM_CON_FILTRO_PROPIO.indexOf(_filtroFamilia) === -1)
+    html += panelFiltroModelo(_filtroFamilia);
+  return html;
 }
 
 function renderBusqueda() {
@@ -9616,18 +9668,8 @@ function renderBusqueda() {
       }).join('') +
     '</div></details>';
 
-  // Panel de filtros SOLO cuando estás en la familia Chasis.
-  if (_filtroFamilia === 'chasis') filtros.innerHTML += panelFiltrosChasis();
-  if (_filtroFamilia === 'diferenciales' || _filtroFamilia === 'mancuernas' || _filtroFamilia === 'fundas') filtros.innerHTML += panelFiltroLibras(_filtroFamilia);
-  // Panel de filtros SOLO cuando estás en la familia Arneses (zona del cuarto + tipo).
-  if (_filtroFamilia === 'arneses') filtros.innerHTML += panelFiltrosArnes();
-  // Cofres y Puertas: buscador propio + marca de camión, ARRIBA del de modelos.
-  if (_filtroFamilia && FAM_CON_MARCA_CAMION.indexOf(_filtroFamilia) !== -1)
-    filtros.innerHTML += panelMarcaYBuscador(_filtroFamilia);
-  // El desplegable de modelos: en todas las familias excepto las que ya
-  // traen un filtro hecho a la medida de su naturaleza.
-  if (_filtroFamilia && FAM_CON_FILTRO_PROPIO.indexOf(_filtroFamilia) === -1)
-    filtros.innerHTML += panelFiltroModelo(_filtroFamilia);
+  if (_filtroFamilia) filtros.insertAdjacentHTML('beforeend', '<button type="button" class="filter-chip" style="margin:8px 0" onclick="setFiltro(null)">← Volver a familias</button>');
+  filtros.insertAdjacentHTML('beforeend','<div id="opciones-de-familia">' + opcionesDeFamilia() + '</div>');
   // Si Raúl estaba tecleando en el buscador de la familia, devolverle el cursor.
   // Sin esto, una sincronización de la nube le borraba lo que iba escribiendo.
   if (_famFoco) {
@@ -9759,17 +9801,18 @@ function _renderResultadosBusqueda() {
   cont.innerHTML = gruposOrdenados.map(g => {
     const f = FAMILIAS.find(x => x.id === g.familia);
     const colorFam = f?.color || '#f4f4f0';
-    const abierto = !modoAcordeon || _acordeonesAbiertos.has(g.familia);
+    const abierto = !modoAcordeon;
     // Lo que realmente se ve en este grupo (mismo filtro y mismo orden que abajo):
     // es lo que se le ofrece al botón 💲 de precio en lote.
-    const visibles = (esFamiliaReparacion(g.familia) && _filtroEstadoIny ? g.piezas.filter(p => estadoIny(p) === _filtroEstadoIny) : g.piezas)
+    const segmento = esFamiliaReparacion(g.familia) && segmentoPorFamilia.get(g.familia);
+    const visibles = (segmento ? g.piezas.filter(p => estadoIny(p) === segmento) : g.piezas)
       .slice().sort((a,b) => agruparPorZona
         ? ((parseInt((a.extras&&a.extras.numeroArnes)||0,10)||0) - (parseInt((b.extras&&b.extras.numeroArnes)||0,10)||0))
         // Ricardo lleva su propio orden: la roja de esta semana, luego los
         // temas, luego las semanas viejas. El resto del inventario no cambia.
         : (g.familia === RIC_FAM ? _ricOrden(a,b) : ((b.fechaRegistro||0) - (a.fechaRegistro||0))));
     _gruposUltimoRender[g.clave] = { titulo: g.titulo || (f && f.nombre) || g.familia, ids: visibles.map(p => p.id) };
-    const btnPrecios = (typeof esEditor === 'function' && !esEditor()) ? '' :
+    const btnPrecios = !visibles.length || (typeof esEditor === 'function' && !esEditor()) ? '' :
       `<button onclick="event.stopPropagation(); abrirPrecioMasivo('${g.clave}')" title="Ponerle precio a varias de un jalón"
          style="padding:4px 9px; font-size:12px; font-weight:800; border:1px solid var(--inv-line-2e7d46,#2e7d46); border-radius:5px; background:var(--inv-bg-fff,#fff); color:var(--inv-fg-2e7d46,#2e7d46); cursor:pointer; white-space:nowrap;">💲 Precios</button>`;
     // Solo en la familia de Ricardo y solo para el editor: crear una carpeta
@@ -9779,7 +9822,7 @@ function _renderResultadosBusqueda() {
          style="padding:4px 11px; font-size:14px; font-weight:900; border:1px solid var(--inv-line-6b3fa0,#6b3fa0); border-radius:5px; background:var(--inv-bg-fff,#fff); color:var(--inv-fg-6b3fa0,#6b3fa0); cursor:pointer; white-space:nowrap;">➕</button>`;
 
     const headerClick = modoAcordeon
-      ? `onclick="toggleAcordeonFamilia('${g.familia}')" style="cursor:pointer; background:${colorFam}; padding:14px; margin:0;"`
+      ? `onclick="abrirFamiliaEnPiezas('${g.familia}')" style="cursor:pointer; background:${colorFam}; padding:14px; margin:0;"`
       : `style="background:${colorFam}; padding:14px; margin:0;"`;
 
     const flecha = modoAcordeon
@@ -9793,7 +9836,7 @@ function _renderResultadosBusqueda() {
             ${flecha}
             <div>
               <div class="card-title">${g.titulo || f?.nombre || g.familia}</div>
-              <div class="card-meta">${g.piezas.length} ${g.piezas.length === 1 ? 'pieza' : 'piezas'}${esFamiliaReparacion(g.familia) ? (function(){ const r=g.piezas.filter(x=>estadoIny(x)==='reconstruido').length, co=g.piezas.filter(x=>estadoIny(x)==='core').length, re=g.piezas.filter(x=>estadoIny(x)==='reparacion').length; return ` · <span onclick="event.stopPropagation();filtrarEstadoIny('reconstruido')" style="cursor:pointer;color:var(--inv-fg-2e7d46,#2e7d46);font-weight:700;text-decoration:${_filtroEstadoIny==='reconstruido'?'underline':'none'}">${r} en venta</span> · <span onclick="event.stopPropagation();filtrarEstadoIny('core')" style="cursor:pointer;color:var(--inv-fg-c9a24b,#c9a24b);font-weight:700;text-decoration:${_filtroEstadoIny==='core'?'underline':'none'}">${co} core</span> · <span onclick="event.stopPropagation();filtrarEstadoIny('reparacion')" style="cursor:pointer;color:var(--inv-fg-2980b9,#2980b9);font-weight:700;text-decoration:${_filtroEstadoIny==='reparacion'?'underline':'none'}">${re} en reparación</span>`; })() : ''}</div>
+              <div class="card-meta">${g.piezas.length} ${g.piezas.length === 1 ? 'pieza' : 'piezas'}${segmentosFamilia(g.familia,g.piezas)}</div>
             </div>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex:none;">
@@ -9860,31 +9903,31 @@ function _renderResultadosBusqueda() {
 }
 
 function setFiltro(id) {
+  const cambioFamilia = id !== _filtroFamilia;
   _filtroFamilia = id;
   _filtroSinPrecio = false;
   _filtroBajoPedido = false;
   _filtroApartadas = false;
   _filtroFotos = false;
   _filtroSinFotos = false;
-  _filtroEstadoIny = null;
+  segmentoPorFamilia.clear();
   // Al cambiar de familia, resetear los filtros de chasis.
   if (id !== 'chasis') { _filtroChasisConsec = null; _filtroChasisBaja = null; _filtroChasisMarca = null; _filtroChasisAnio = null; }
-  if (id !== 'diferenciales' && id !== 'mancuernas' && id !== 'fundas') _filtroLibras = null;
+  if (cambioFamilia || (id !== 'diferenciales' && id !== 'mancuernas' && id !== 'fundas')) _filtroLibras = null;
   if (id !== 'arneses') { _filtroArnesZona = null; _filtroArnesTipo = null; }
   _filtroModelo = null;   // el modelo de una familia no significa nada en otra
-  if (FAM_CON_MARCA_CAMION.indexOf(id) === -1) { _filtroMarcaCam = null; _filtroTextoFam = ''; }
-  _acordeonesAbiertos.clear();
+  if (cambioFamilia || FAM_CON_MARCA_CAMION.indexOf(id) === -1) { _filtroMarcaCam = null; _filtroTextoFam = ''; }
   renderBusqueda();
 }
 
 function toggleSinPrecio() {
+  segmentoPorFamilia.clear();
   _filtroSinPrecio = !_filtroSinPrecio;
   _filtroFamilia = null;
   _filtroBajoPedido = false;
   _filtroApartadas = false;
   _filtroFotos = false;
   _filtroSinFotos = false;
-  _acordeonesAbiertos.clear();
   renderBusqueda();
 }
 
