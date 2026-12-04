@@ -9048,8 +9048,18 @@ let _filtroArnesZona = null;
 let _filtroArnesTipo = null;
 // Libraje, para Diferenciales y Mancuernas. null = todos. 0 = sin libraje.
 let _filtroLibras = null;
+let _filtroMarcaEje = null;
+let _filtroPasoEje = null;
+const FAM_CON_EJE = ['diferenciales', 'mancuernas', 'fundas'];
 // Modelo, para TODAS las demás familias. null = todos. '' = sin modelo.
 let _filtroModelo = null;
+let _filtroAtributoPieza = null;
+const ATRIBUTO_POR_FAMILIA = {
+  cabinas: ['Año', p => anioDeFiltro(p)],
+  cortes: ['Año', p => String(p.extras?.corteCabina?.anio || '').trim()],
+  monoblocks: ['Año', p => anioDeFiltro(p)],
+  motores: ['Potencia', p => String(p.extras?.hp || '').trim()]
+};
 // Marca del camión y buscador, solo en Cofres y Puertas. null/'' = todo.
 let _filtroMarcaCam = null;
 let _filtroTextoFam = '';
@@ -9098,6 +9108,7 @@ function librasDePieza(p){
 function _fmtLibras(n){ return n ? (n.toLocaleString('en-US') + ' lb') : '— sin libraje —'; }
 function setFiltroLibras(v){
   _filtroLibras = (v === '__TODOS__') ? null : (+v);
+  _filtroMarcaEje = _filtroPasoEje = null;
   renderBusqueda();
 }
 // Panel del filtro por libraje. Solo salen los librajes que HAY en esa
@@ -9122,6 +9133,76 @@ function panelFiltroLibras(fam){
   return '<div style="background:var(--inv-bg-eef3f8,#eef3f8);border:2px solid var(--inv-line-7fa3c8,#7fa3c8);border-radius:10px;padding:12px;margin-bottom:14px;">' +
     '<select data-lista-familia="Libraje" aria-label="Libraje" onchange="setFiltroLibras(this.value)" style="width:100%;padding:11px;font-size:15px;border:2px solid var(--inv-line-7fa3c8,#7fa3c8);border-radius:8px;">' + opts + '</select>' +
   '</div>';
+}
+
+function marcasDeEje(p) {
+  const marca = String(p.extras?.marcaEje || '').trim();
+  const sinMarca = /^(?:N[/.]?I|SIN MARCA|N[/.]?A|-+)$/i;
+  const origen = marca && !sinMarca.test(marca) ? marca : p.modelo || '';
+  const conocidas = ['Meritor','Spicer','Rockwell','Eaton','Alliance','Dana','Unemon'];
+  const marcas = conocidas.filter(m => new RegExp('\\b' + m + '\\b', 'i').test(origen));
+  return marcas.length ? marcas : [marca && !sinMarca.test(marca) ? marca.toUpperCase() : ''];
+}
+
+function pasoDeEje(p) {
+  const registrado = String(p.extras?.paso || '').trim();
+  const titulo = String(p.modelo || '');
+  const dientes = /\b(\d{1,2})\s*[/–-]\s*(\d{1,2})\b/;
+  const decimal = /\d{1,2}[.,]\d{1,3}/;
+  const ratioSolo = registrado.match(/^\d{1,2}[.,]\d{1,3}$/)?.[0].replace(',', '.');
+  const ratioConPaso = new RegExp(dientes.source + '\\s*\\(\\s*(' + decimal.source + ')\\s*\\)');
+  const paso = registrado.match(dientes) || titulo.match(dientes);
+  if (!paso) {
+    const ratioEnTitulo = titulo.match(/\b(?:paso|relaci[oó]n)\s*[:=]?\s*(\d{1,2}[.,]\d{1,3})\b/i)?.[1];
+    const ratio = ratioSolo || ratioEnTitulo?.replace(',', '.');
+    return ratio ? Number(ratio).toFixed(2) : '';
+  }
+  const [, pinon, corona] = paso.map(Number);
+  if (!pinon || !corona) return '';
+  const conRatio = registrado.match(ratioConPaso) || titulo.match(ratioConPaso);
+  // Conservar la relación escrita cuando corresponde al mismo paso.
+  const ratio = conRatio && +conRatio[1] === pinon && +conRatio[2] === corona
+    ? Number(conRatio[3].replace(',', '.')) : corona / pinon;
+  return `${pinon}/${corona} (${(ratioSolo ? Number(ratioSolo) : ratio).toFixed(2)})`;
+}
+
+function setFiltroMarcaEje(valor) {
+  _filtroMarcaEje = valor === '__TODOS__' ? null : valor;
+  _filtroPasoEje = null;
+  renderBusqueda();
+}
+function setFiltroPasoEje(valor) {
+  _filtroPasoEje = valor === '__TODOS__' ? null : valor;
+  renderBusqueda();
+}
+
+function panelOpcionesDisponibles(base, titulo, todos, sinDato, actual, accion, valores) {
+  const conteos = new Map();
+  for (const pieza of base) {
+    for (const valor of valores(pieza)) conteos.set(valor, (conteos.get(valor) || 0) + 1);
+  }
+  if (![...conteos.keys()].some(Boolean) && actual === null) return '';
+  if (actual !== null && !conteos.has(actual)) conteos.set(actual, 0);
+  const opcion = (valor, etiqueta, cuenta) =>
+    `<option value="${escapeHtml(valor)}"${valor === (actual ?? '__TODOS__') ? ' selected' : ''}>${escapeHtml(etiqueta)} (${cuenta})</option>`;
+  const entradas = [...conteos.keys()].sort((a,b) => a && b ? a.localeCompare(b, 'es', {numeric:true}) : Number(!a)-Number(!b));
+  return `<div><select data-lista-familia="${titulo}" aria-label="${titulo}" onchange="${accion}(this.value)">
+    ${opcion('__TODOS__', todos, base.length)}
+    ${entradas.map(v => opcion(v, v || sinDato, conteos.get(v))).join('')}
+  </select></div>`;
+}
+
+function panelFiltrosEjes(familia) {
+  let html = panelFiltroLibras(familia);
+  if (_filtroLibras === null) return html;
+  const porLibras = baseFiltrosFamilia(familia).filter(p => librasDePieza(p) === _filtroLibras);
+  html += panelOpcionesDisponibles(porLibras, 'Marca del eje', 'Todas las marcas', 'Sin marca', _filtroMarcaEje, 'setFiltroMarcaEje', marcasDeEje);
+  const hayMarcas = porLibras.some(p => marcasDeEje(p).some(Boolean));
+  if (_filtroMarcaEje !== null || !hayMarcas) {
+    const porMarca = _filtroMarcaEje === null ? porLibras : porLibras.filter(p => marcasDeEje(p).includes(_filtroMarcaEje));
+    html += panelOpcionesDisponibles(porMarca, 'Paso y relación', 'Todos los pasos', 'Sin paso', _filtroPasoEje, 'setFiltroPasoEje', p => [pasoDeEje(p)]);
+  }
+  return html;
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -9149,8 +9230,13 @@ var FAM_CON_FILTRO_PROPIO = ['diferenciales', 'mancuernas', 'fundas', 'chasis', 
 function _claveModelo(s){
   return String(s == null ? '' : s).toLowerCase().trim().replace(/\s+/g, ' ');
 }
+function modeloDeFiltro(p) {
+  return p.extras?.corteCabina?.modelo || p.extras?.fichaModelo ||
+    (['radiadores','complementos'].includes(p.familia) && p.camionModelo) || p.modelo || '';
+}
 function setFiltroModelo(v){
   _filtroModelo = (v === '__TODOS__') ? null : v;
+  _filtroAtributoPieza = null;
   renderBusqueda();
 }
 function panelFiltroModelo(fam){
@@ -9158,7 +9244,7 @@ function panelFiltroModelo(fam){
   var base = _basePorMarca(fam);
   var g = {};
   base.forEach(function(p){
-    var t = String(p.modelo == null ? '' : p.modelo).trim();
+    var t = String(modeloDeFiltro(p)).trim();
     var k = _claveModelo(t);
     if(!g[k]) g[k] = { n: 0, votos: {} };
     g[k].n++;
@@ -9213,7 +9299,7 @@ function panelFiltroModelo(fam){
 //   Cofres  (34): International 20 · Freightliner 9 · Volvo 5
 // Suman exacto; ninguna se queda sin marca.
 // ══════════════════════════════════════════════════════════════════
-var FAM_CON_MARCA_CAMION = ['cofres', 'puertas'];
+var FAM_CON_MARCA_CAMION = ['cofres', 'puertas', 'cabinas', 'cortes', 'radiadores', 'complementos'];
 var MARCAS_CAMION = ['FREIGHTLINER','INTERNATIONAL','KENWORTH','PETERBILT','VOLVO','MACK','DINA'];
 // El modelo delata la marca cuando el nombre no la trae.
 var MODELO_A_MARCA = {
@@ -9225,7 +9311,7 @@ var MODELO_A_MARCA = {
 };
 function marcaCamionDe(p){
   if(!p) return '';
-  var crudo = String((p.camionMarca || p.marca || (p.extras || {}).fichaMarca || '')) + ' ' +
+  var crudo = String((p.extras?.corteCabina?.marca || p.extras?.fichaMarca || p.camionMarca || p.marca || '')) + ' ' +
               String(p.modelo || '');
   var palabras = crudo.toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim().split(' ');
   var i, j;
@@ -9247,7 +9333,7 @@ function _bonito(m){ return m ? m.charAt(0) + m.slice(1).toLowerCase() : '\u2014
 // dentro de International, y la lista saldría vacía sin explicación.
 function setFiltroMarcaCam(v){
   _filtroMarcaCam = (v === '__TODAS__') ? null : v;
-  _filtroModelo = null;
+  _filtroModelo = _filtroAtributoPieza = null;
   renderBusqueda();
 }
 function filtrarTextoFam(v){ _filtroTextoFam = (v || '').toLowerCase().trim(); renderBusqueda(); }
@@ -9299,7 +9385,6 @@ function panelMarcaYBuscador(fam){
   if(cuenta['']) opts += '<option value=""' + (_filtroMarcaCam === '' ? ' selected' : '') +
     '>\u2014 sin marca \u2014 (' + cuenta[''] + ')</option>';
   return '<div style="background:var(--inv-bg-eef3f8,#eef3f8);border:2px solid var(--inv-line-7fa3c8,#7fa3c8);border-radius:10px;padding:12px;margin-bottom:14px;">' +
-    '<div style="font-size:12px;font-weight:800;color:var(--inv-fg-2a5580,#2a5580);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">\ud83d\ude9b Buscar dentro de ' + escapeHtml(fam === 'cofres' ? 'Cofres' : 'Puertas') + '</div>' +
     '<input type="text" id="buscador-familia" placeholder="\ud83d\udd0d Modelo, folio, ubicaci\u00f3n, nota\u2026" ' +
       'value="' + escapeHtml(_filtroTextoFam) + '" oninput="filtrarTextoFam(this.value)" ' +
       'style="width:100%;padding:11px;font-size:15px;border:2px solid var(--inv-line-7fa3c8,#7fa3c8);border-radius:8px;margin-bottom:10px;">' +
@@ -9725,11 +9810,16 @@ function pintarOpcionesDeFamilia(buscadorAnterior) {
   }
 }
 
+function setFiltroAtributoPieza(v) {
+  _filtroAtributoPieza = v === '__TODOS__' ? null : v;
+  renderBusqueda();
+}
+
 function opcionesDeFamilia() {
   let html = '';
   // Panel de filtros SOLO cuando estás en la familia Chasis.
   if (_filtroFamilia === 'chasis') html += panelFiltrosChasis();
-  if (_filtroFamilia === 'diferenciales' || _filtroFamilia === 'mancuernas' || _filtroFamilia === 'fundas') html += panelFiltroLibras(_filtroFamilia);
+  if (FAM_CON_EJE.includes(_filtroFamilia)) html += panelFiltrosEjes(_filtroFamilia);
   // Panel de filtros SOLO cuando estás en la familia Arneses (zona del cuarto + tipo).
   if (_filtroFamilia === 'arneses') html += panelFiltrosArnes();
   // Cofres y Puertas: buscador propio + marca de camión, ARRIBA del de modelos.
@@ -9739,6 +9829,16 @@ function opcionesDeFamilia() {
   // traen un filtro hecho a la medida de su naturaleza.
   if (_filtroFamilia && FAM_CON_FILTRO_PROPIO.indexOf(_filtroFamilia) === -1)
     html += panelFiltroModelo(_filtroFamilia);
+  const atributo = ATRIBUTO_POR_FAMILIA[_filtroFamilia];
+  if (atributo) {
+    const [titulo, obtener] = atributo;
+    const base = _basePorMarca(_filtroFamilia).filter(p =>
+      _filtroModelo === null || _claveModelo(modeloDeFiltro(p)) === _filtroModelo);
+    const distintos = new Set(base.map(obtener));
+    if (distintos.size > 1 || _filtroAtributoPieza !== null) {
+      html += panelOpcionesDisponibles(base, titulo, 'Todas las opciones', 'Sin dato', _filtroAtributoPieza, 'setFiltroAtributoPieza', p => [obtener(p)]);
+    }
+  }
   return html;
 }
 
@@ -9846,8 +9946,10 @@ function _renderResultadosBusqueda() {
     if (_filtroChasisAnio !== null) piezas = piezas.filter(p => anioDeFiltro(p) === _filtroChasisAnio);
   }
   // Libraje, en las familias que se distinguen por eso.
-  if ((_filtroFamilia === 'diferenciales' || _filtroFamilia === 'mancuernas' || _filtroFamilia === 'fundas') && _filtroLibras !== null) {
-    piezas = piezas.filter(p => librasDePieza(p) === _filtroLibras);
+  if (FAM_CON_EJE.includes(_filtroFamilia) && _filtroLibras !== null) {
+    piezas = piezas.filter(p => librasDePieza(p) === _filtroLibras &&
+      (_filtroMarcaEje === null || marcasDeEje(p).includes(_filtroMarcaEje)) &&
+      (_filtroPasoEje === null || pasoDeEje(p) === _filtroPasoEje));
   }
   // Cofres y Puertas: marca del camión y buscador de la familia.
   if (_filtroFamilia && FAM_CON_MARCA_CAMION.indexOf(_filtroFamilia) !== -1) {
@@ -9856,7 +9958,11 @@ function _renderResultadosBusqueda() {
   }
   // El modelo, en todas las demás familias.
   if (_filtroModelo !== null && _filtroFamilia && FAM_CON_FILTRO_PROPIO.indexOf(_filtroFamilia) === -1) {
-    piezas = piezas.filter(p => _claveModelo(p && p.modelo) === _filtroModelo);
+    piezas = piezas.filter(p => _claveModelo(modeloDeFiltro(p)) === _filtroModelo);
+  }
+  if (_filtroAtributoPieza !== null && ATRIBUTO_POR_FAMILIA[_filtroFamilia]) {
+    const [, obtener] = ATRIBUTO_POR_FAMILIA[_filtroFamilia];
+    piezas = piezas.filter(p => obtener(p) === _filtroAtributoPieza);
   }
   // Filtros exclusivos de Arneses (Zona + Tipo, se combinan).
   if (_filtroFamilia === 'arneses') {
@@ -10050,9 +10156,9 @@ function setFiltro(id) {
   segmentoPorFamilia.clear();
   // Al cambiar de familia, resetear los filtros de chasis.
   if (id !== 'chasis') { _filtroChasisConsec = null; _filtroChasisBaja = null; _filtroChasisMarca = null; _filtroChasisAnio = null; }
-  if (cambioFamilia || (id !== 'diferenciales' && id !== 'mancuernas' && id !== 'fundas')) _filtroLibras = null;
+  if (cambioFamilia || !FAM_CON_EJE.includes(id)) _filtroLibras = _filtroMarcaEje = _filtroPasoEje = null;
   if (id !== 'arneses') { _filtroArnesZona = null; _filtroArnesTipo = null; }
-  _filtroModelo = null;   // el modelo de una familia no significa nada en otra
+  _filtroModelo = _filtroAtributoPieza = null;
   if (cambioFamilia || FAM_CON_MARCA_CAMION.indexOf(id) === -1) { _filtroMarcaCam = null; _filtroTextoFam = ''; }
   renderBusqueda();
 }
