@@ -633,6 +633,53 @@ body>nav button[data-view].active{background:#c7eee1;color:#103c33}body>nav butt
 #filtros-familia h3{display:none}
 #filtros-familia .filter-chip{background:#eff4f3!important;color:#274846!important;border:1px solid #cbd9d7!important;border-radius:20px;font:620 12px/1.1 system-ui!important;min-height:32px;padding:7px 12px}
 #filtros-familia .filter-chip.active{background:#134f4a!important;color:white!important;border-color:#134f4a!important}
+
+#opciones-de-familia { display:grid; gap:10px; }
+#opciones-de-familia [hidden] { display:none !important; }
+#opciones-de-familia > div { margin:0 !important; }
+#opciones-de-familia > div:not(.inv-filtros-columnas) {
+  padding:12px !important; border:1px solid var(--edge) !important;
+  background:var(--inv-bg-fff,#fff) !important; border-radius:10px !important;
+}
+.inv-filtros-columnas {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;
+}
+.inv-campo-familia {
+  min-width:0; padding:12px; border:1px solid var(--edge);
+  border-radius:10px; background:var(--inv-bg-fff,#fff);
+}
+.inv-lista-titulo {
+  font:700 13px/1.35 system-ui; color:var(--inv-fg-17140f,#183c39); margin-bottom:8px;
+}
+.inv-lista-opciones { display:flex; flex-wrap:wrap; gap:6px; }
+.inv-lista-opciones button, .inv-lista-desplazable button, .inv-lista-familia summary {
+  display:flex; align-items:center; gap:8px; padding:7px 10px; min-height:34px;
+  max-width:100%; min-width:0; cursor:pointer; border:1px solid var(--edge);
+  border-radius:8px; color:var(--inv-fg-17140f,#23423b);
+  background:var(--inv-bg-fff,#fff); font:600 13px/1.28 system-ui;
+  text-align:left; overflow-wrap:anywhere;
+}
+.inv-lista-opciones button:hover,.inv-lista-desplazable button:hover,.inv-lista-familia summary:hover {
+  border-color:#238476;
+}
+.inv-lista-opciones button[aria-pressed="true"],.inv-lista-desplazable button[aria-pressed="true"] {
+  background:#155b4f; border-color:#155b4f; color:#fff;
+}
+.inv-lista-conteo {
+  min-width:22px; padding:2px 6px; margin-left:auto; flex:none; border-radius:20px;
+  color:#234e45; background:#e6f1ed; font:700 11px/1.2 system-ui; text-align:center;
+  font-variant-numeric:tabular-nums;
+}
+.inv-lista-familia summary::before { content:"▸"; }
+.inv-lista-familia details[open] summary::before { content:"▾"; }
+.inv-lista-menu {
+  display:grid; gap:7px; margin-top:5px; padding:8px; border:1px solid var(--edge);
+  border-radius:8px; background:var(--inv-bg-fff,#fff);
+}
+.inv-lista-menu input { width:100%; font:500 14px/1.3 system-ui; }
+.inv-lista-desplazable { display:grid; gap:4px; max-height:224px; overflow:auto; }
+.inv-lista-vacia { margin:0; padding:5px; font-size:13px; }
+@media(max-width:640px) { .inv-filtros-columnas { grid-template-columns:minmax(0,1fr); } }
 .re-filtros{border-top:1px solid #dde7e5;padding-top:10px}.re-filtros summary{cursor:pointer;font:650 13px system-ui;color:#20574f}.re-filtros[open] summary{margin-bottom:10px}
 div:has(>#buscador-piezas-todo),div:has(>#filtro-camiones){max-width:760px!important;border:1px solid #a3bbb7;background:#fff;border-radius:12px;padding:4px 6px}
 #buscador-piezas-todo,#filtro-camiones{border:0!important;background:transparent!important;color:#163737!important;padding:9px!important}
@@ -9054,8 +9101,7 @@ function panelFiltroLibras(fam){
   });
   if (cuenta[0]) opts += '<option value="0"' + (_filtroLibras === 0 ? ' selected' : '') + '>— sin libraje — (' + cuenta[0] + ')</option>';
   return '<div style="background:var(--inv-bg-eef3f8,#eef3f8);border:2px solid var(--inv-line-7fa3c8,#7fa3c8);border-radius:10px;padding:12px;margin-bottom:14px;">' +
-    '<div style="font-size:12px;font-weight:800;color:var(--inv-fg-2a5580,#2a5580);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">⚖️ Filtrar por libraje</div>' +
-    '<select onchange="setFiltroLibras(this.value)" style="width:100%;padding:11px;font-size:15px;border:2px solid var(--inv-line-7fa3c8,#7fa3c8);border-radius:8px;">' + opts + '</select>' +
+    '<select data-lista-familia="Libraje" aria-label="Libraje" onchange="setFiltroLibras(this.value)" style="width:100%;padding:11px;font-size:15px;border:2px solid var(--inv-line-7fa3c8,#7fa3c8);border-radius:8px;">' + opts + '</select>' +
   '</div>';
 }
 
@@ -9122,8 +9168,7 @@ function panelFiltroModelo(fam){
   if(g[''] && g[''].n) opts += '<option value=""' + (_filtroModelo === '' ? ' selected' : '') +
     '>\u2014 sin modelo \u2014 (' + g[''].n + ')</option>';
   return '<div style="background:var(--inv-bg-eef3f8,#eef3f8);border:2px solid var(--inv-line-7fa3c8,#7fa3c8);border-radius:10px;padding:12px;margin-bottom:14px;">' +
-    '<div style="font-size:12px;font-weight:800;color:var(--inv-fg-2a5580,#2a5580);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">\ud83d\udd0e Filtrar por modelo</div>' +
-    '<select onchange="setFiltroModelo(this.value)" style="width:100%;padding:11px;font-size:15px;border:2px solid var(--inv-line-7fa3c8,#7fa3c8);border-radius:8px;">' + opts + '</select>' +
+    '<select data-lista-familia="Modelo" aria-label="Modelo" onchange="setFiltroModelo(this.value)" style="width:100%;padding:11px;font-size:15px;border:2px solid var(--inv-line-7fa3c8,#7fa3c8);border-radius:8px;">' + opts + '</select>' +
   '</div>';
 }
 
@@ -9195,8 +9240,7 @@ function filtrarTextoFam(v){ _filtroTextoFam = (v || '').toLowerCase().trim(); r
 function buscarEnPiezas(v){
   _buscaPzTexto = v || '';
   _pintarAvisoBusca();
-  const opciones = document.getElementById('opciones-de-familia');
-  if (_filtroFamilia && opciones) opciones.innerHTML = opcionesDeFamilia();
+  if (_filtroFamilia) pintarOpcionesDeFamilia();
   _renderResultadosBusqueda();
 }
 // Prende o apaga el rojo. Se llama al teclear Y al repintar la caja, porque
@@ -9240,7 +9284,7 @@ function panelMarcaYBuscador(fam){
     '<input type="text" id="buscador-familia" placeholder="\ud83d\udd0d Modelo, folio, ubicaci\u00f3n, nota\u2026" ' +
       'value="' + escapeHtml(_filtroTextoFam) + '" oninput="filtrarTextoFam(this.value)" ' +
       'style="width:100%;padding:11px;font-size:15px;border:2px solid var(--inv-line-7fa3c8,#7fa3c8);border-radius:8px;margin-bottom:10px;">' +
-    '<select onchange="setFiltroMarcaCam(this.value)" style="width:100%;padding:11px;font-size:15px;border:2px solid var(--inv-line-7fa3c8,#7fa3c8);border-radius:8px;">' + opts + '</select>' +
+    '<select data-lista-familia="Marca del camión" aria-label="Marca del camión" onchange="setFiltroMarcaCam(this.value)" style="width:100%;padding:11px;font-size:15px;border:2px solid var(--inv-line-7fa3c8,#7fa3c8);border-radius:8px;">' + opts + '</select>' +
   '</div>';
 }
 
@@ -9250,29 +9294,27 @@ function setFiltroArnesTipo(v){ _filtroArnesTipo = v; renderBusqueda(); }
 function panelFiltrosArnes(){
   const base = baseFiltrosFamilia('arneses');
   const cuenta = fn => base.filter(fn).length;
-  const btn = (label, activo, onclick, colorOn) => {
-    const style = activo
-      ? ('background:' + colorOn + ';color:var(--inv-fg-fff,#fff);border-color:' + colorOn + ';')
-      : 'background:var(--inv-bg-fff,#fff);color:var(--inv-fg-1a1a1a,#1a1a1a);border-color:var(--inv-line-ccc,#ccc);';
-    return '<button onclick="' + onclick + '" style="padding:9px 12px;border-radius:6px;border:2px solid;font-weight:700;cursor:pointer;font-size:13px;' + style + '">' + label + '</button>';
-  };
+  const btn = (label, activo, accion, n) => `<button type="button" aria-pressed="${activo}" onclick="${accion}">${escapeHtml(label)}${n == null ? '' : `<span class="inv-lista-conteo">${n}</span>`}</button>`;
   const zonas = ARNES_ZONAS.map(z => {
     const n = cuenta(p => ((p.extras && p.extras.zonaArnes) || '') === z.id && (_filtroArnesTipo === null || p.extras?.tipoArnes === _filtroArnesTipo));
     if (!n && _filtroArnesZona !== z.id) return '';
-    return btn('📍 ' + z.nombre + (n ? ' (' + n + ')' : ''), _filtroArnesZona === z.id, "setFiltroArnesZona('" + z.id + "')", '#b06a2e');
+    return btn(z.nombre, _filtroArnesZona === z.id, "setFiltroArnesZona('" + z.id + "')", n);
   }).join('');
   const tipos = ARNES_TIPOS.map(t => {
     const n = cuenta(p => ((p.extras && p.extras.tipoArnes) || '') === t.id && (_filtroArnesZona === null || p.extras?.zonaArnes === _filtroArnesZona));
     if (!n && _filtroArnesTipo !== t.id) return '';
-    return btn(t.nombre + (n ? ' (' + n + ')' : ''), _filtroArnesTipo === t.id, "setFiltroArnesTipo('" + t.id + "')", '#185FA5');
+    return btn(t.nombre, _filtroArnesTipo === t.id, "setFiltroArnesTipo('" + t.id + "')", n);
   }).join('');
-  return '<div style="background:var(--inv-bg-fff4ee,#fff4ee);border:2px solid var(--inv-line-e2a882,#e2a882);border-radius:10px;padding:12px;margin-bottom:14px;">' +
-    '<div style="font-size:12px;font-weight:800;color:var(--inv-fg-8a4a20,#8a4a20);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">🔌 Cuarto de arneses</div>' +
-    '<label style="font-size:12px;color:var(--inv-fg-555,#555);font-weight:700;">Zona</label>' +
-    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px;">' + btn('Todas', _filtroArnesZona === null, 'setFiltroArnesZona(null)', '#888') + zonas + '</div>' +
-    '<label style="font-size:12px;color:var(--inv-fg-555,#555);font-weight:700;">Tipo de arnés</label>' +
-    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">' + btn('Todos', _filtroArnesTipo === null, 'setFiltroArnesTipo(null)', '#888') + tipos + '</div>' +
-  '</div>';
+  return `<div class="inv-filtros-columnas">
+    <div class="inv-campo-familia" role="group" aria-label="Zona">
+      <div class="inv-lista-titulo">Zona</div>
+      <div class="inv-lista-opciones">${btn('Todas', _filtroArnesZona === null, 'setFiltroArnesZona(null)')}${zonas}</div>
+    </div>
+    <div class="inv-campo-familia" role="group" aria-label="Tipo de arnés">
+      <div class="inv-lista-titulo">Tipo de arnés</div>
+      <div class="inv-lista-opciones">${btn('Todos', _filtroArnesTipo === null, 'setFiltroArnesTipo(null)')}${tipos}</div>
+    </div>
+  </div>`;
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -9369,39 +9411,26 @@ function _opcionesChasis(saca, valorActual, etiquetaTodos){
 
 // Panel con los filtros de chasis (Marca + Año + Consecutivo + Baja federal).
 function panelFiltrosChasis(){
-  const consecOpts = _opcionesChasis(consecutivoDeFiltro, _filtroChasisConsec, '— Todos los consecutivos —');
   const bajas = cuentaChasis(bajaDeFiltro);
-  const btnBaja = (label, val, colorOn) => {
-    if (val !== null && !bajas[val] && _filtroChasisBaja !== val) return '';
-    const active = _filtroChasisBaja === val;
-    const style = active
-      ? ('background:' + colorOn + ';color:var(--inv-fg-fff,#fff);border-color:' + colorOn + ';')
-      : 'background:var(--inv-bg-fff,#fff);color:var(--inv-fg-1a1a1a,#1a1a1a);border-color:var(--inv-line-ccc,#ccc);';
-    return '<button onclick="setFiltroChasisBaja(' + (val === null ? 'null' : "'" + val + "'") + ')" style="flex:1;padding:10px;border-radius:6px;border:2px solid;font-weight:700;cursor:pointer;font-size:14px;' + style + '">' + label + '</button>';
-  };
-  return '<div style="background:var(--inv-bg-f3f0e8,#f3f0e8);border:2px solid var(--inv-line-b8a86a,#b8a86a);border-radius:10px;padding:12px;margin-bottom:14px;">' +
-    '<div style="font-size:12px;font-weight:800;color:var(--inv-fg-7a6a2a,#7a6a2a);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">🔎 Filtrar chasis</div>' +
-    '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">' +
-      '<div style="flex:1;min-width:190px;">' +
-        '<label style="font-size:12px;color:var(--inv-fg-555,#555);font-weight:700;">Marca</label>' +
-        '<select onchange="setFiltroChasisMarca(this.value)" style="width:100%;padding:11px;font-size:15px;border:2px solid var(--inv-line-b8a86a,#b8a86a);border-radius:8px;margin-top:4px;">' +
-          _opcionesChasis(marcaDeFiltro, _filtroChasisMarca, '— Todas las marcas —') + '</select>' +
-      '</div>' +
-      '<div style="flex:1;min-width:150px;">' +
-        '<label style="font-size:12px;color:var(--inv-fg-555,#555);font-weight:700;">Año</label>' +
-        '<select onchange="setFiltroChasisAnio(this.value)" style="width:100%;padding:11px;font-size:15px;border:2px solid var(--inv-line-b8a86a,#b8a86a);border-radius:8px;margin-top:4px;">' +
-          _opcionesChasis(anioDeFiltro, _filtroChasisAnio, '— Todos los años —') + '</select>' +
-      '</div>' +
-    '</div>' +
-    '<label style="font-size:12px;color:var(--inv-fg-555,#555);font-weight:700;">Consecutivo (estatus de papelería)</label>' +
-    '<select onchange="setFiltroChasisConsec(this.value)" style="width:100%;padding:11px;font-size:15px;border:2px solid var(--inv-line-b8a86a,#b8a86a);border-radius:8px;margin:4px 0 12px;">' + consecOpts + '</select>' +
-    '<label style="font-size:12px;color:var(--inv-fg-555,#555);font-weight:700;">Baja federal</label>' +
-    '<div style="display:flex;gap:8px;margin-top:4px;">' +
-      btnBaja('Todos', null, '#888') +
-      btnBaja('Sí tiene ✔', 'SI', '#2e7d46') +
-      btnBaja('No tiene ✗', 'NO', '#b03a2e') +
-    '</div>' +
-  '</div>';
+  const opcionesBaja = [['Todos', null], ['Sí tiene', 'SI'], ['No tiene', 'NO']];
+  return `<div class="inv-filtros-columnas">
+    <div class="inv-campo-familia"><select data-lista-familia="Marca" aria-label="Marca" onchange="setFiltroChasisMarca(this.value)">
+      ${_opcionesChasis(marcaDeFiltro, _filtroChasisMarca, 'Todas las marcas')}
+    </select></div>
+    <div class="inv-campo-familia"><select data-lista-familia="Año" aria-label="Año" onchange="setFiltroChasisAnio(this.value)">
+      ${_opcionesChasis(anioDeFiltro, _filtroChasisAnio, 'Todos los años')}
+    </select></div>
+    <div class="inv-campo-familia"><select data-lista-familia="Consecutivo" aria-label="Consecutivo" onchange="setFiltroChasisConsec(this.value)">
+      ${_opcionesChasis(consecutivoDeFiltro, _filtroChasisConsec, 'Todos los consecutivos')}
+    </select></div>
+    <div class="inv-campo-familia" role="group" aria-label="Baja federal">
+      <div class="inv-lista-titulo">Baja federal</div>
+      <div class="inv-lista-opciones">${opcionesBaja.map(([etiqueta, valor]) => {
+        if (valor !== null && !bajas[valor] && _filtroChasisBaja !== valor) return '';
+        return `<button type="button" aria-pressed="${_filtroChasisBaja === valor}" onclick='setFiltroChasisBaja(${JSON.stringify(valor)})'>${etiqueta}${valor === null ? '' : `<span class="inv-lista-conteo">${bajas[valor] || 0}</span>`}</button>`;
+      }).join('')}</div>
+    </div>
+  </div>`;
 }
 
 function toggleApartadasFiltro() {
@@ -9590,6 +9619,87 @@ function toggleBajoPedidoFiltro() {
   renderBusqueda();
 }
 
+function mejorarListasFamilia(panel) {
+  for (const select of panel.querySelectorAll('select[data-lista-familia]')) {
+    const titulo = select.dataset.listaFamilia;
+    const opciones = Array.from(select.options, opcion => {
+      const texto = opcion.textContent.trim();
+      const cuenta = texto.match(/\s*\((\d+)\)$/);
+      return {
+        etiqueta: (cuenta ? texto.slice(0, cuenta.index) : texto).trim().replace(/^—\s*|\s*—$/g, ''),
+        cuenta: cuenta ? cuenta[1] : '',
+        valor: opcion.value
+      };
+    });
+    const lista = document.createElement('div');
+    lista.className = 'inv-lista-familia';
+    lista.dataset.lista = titulo;
+    lista.setAttribute('role', 'group');
+    lista.setAttribute('aria-label', titulo);
+    const larga = opciones.length > 8;
+    const opcionesHTML = opciones.map(({etiqueta, cuenta, valor}) => `
+      <button type="button" data-valor="${escapeHtml(valor)}" aria-pressed="${valor === select.value}">
+        ${escapeHtml(etiqueta)}${cuenta ? `<span class="inv-lista-conteo">${cuenta}</span>` : ''}
+      </button>`).join('');
+    const actual = opciones.find(opcion => opcion.valor === select.value);
+    lista.innerHTML = `<div class="inv-lista-titulo">${escapeHtml(titulo)}</div>` +
+      (larga ? `<details><summary>${escapeHtml(actual?.etiqueta || titulo)}${actual?.cuenta ? `<span class="inv-lista-conteo">${actual.cuenta}</span>` : ''}</summary>
+        <div class="inv-lista-menu"><input type="search" aria-label="Buscar en ${escapeHtml(titulo)}" placeholder="Buscar opción…">
+        <div class="inv-lista-desplazable">${opcionesHTML}</div><p class="inv-lista-vacia" hidden>Sin coincidencias</p></div></details>`
+      : `<div class="inv-lista-opciones">${opcionesHTML}</div>`);
+
+    select.after(lista);
+    select.hidden = true;
+    const botonActivo = () => lista.querySelector('button[aria-pressed="true"]');
+    lista.addEventListener('click', evento => {
+      const boton = evento.target.closest('button[data-valor]');
+      if (!boton) return;
+      select.value = boton.dataset.valor;
+      select.dispatchEvent(new Event('change', {bubbles:true}));
+      const actualizada = Array.from(panel.ownerDocument.querySelectorAll('#opciones-de-familia [data-lista]'))
+        .find(elemento => elemento.dataset.lista === titulo);
+      (actualizada?.querySelector('summary, button[aria-pressed="true"]') || botonActivo())?.focus({preventScroll:true});
+    });
+    if (larga) {
+      const detalle = lista.querySelector('details');
+      const buscador = lista.querySelector('input');
+      const botones = Array.from(lista.querySelectorAll('button[data-valor]'));
+      buscador.addEventListener('input', () => {
+        const valor = buscador.value.trim().toLowerCase();
+        botones.forEach((boton, i) => { boton.hidden = !!valor && !coincideBusqueda(opciones[i].etiqueta.toLowerCase(), valor); });
+        lista.querySelector('.inv-lista-vacia').hidden = botones.some(boton => !boton.hidden);
+      });
+      detalle.addEventListener('keydown', evento => {
+        if (evento.key === 'Escape' && detalle.open) {
+          evento.preventDefault();
+          detalle.open = false;
+          detalle.querySelector('summary').focus();
+        }
+      });
+    }
+  }
+}
+
+function pintarOpcionesDeFamilia(buscadorAnterior) {
+  const panel = document.getElementById('opciones-de-familia');
+  if (!panel) return;
+  const buscadorActivo = buscadorAnterior || panel.querySelector('[data-lista] input:focus');
+  const listaActiva = buscadorActivo?.closest('[data-lista]');
+  panel.innerHTML = opcionesDeFamilia();
+  mejorarListasFamilia(panel);
+  if (buscadorActivo) {
+    const nueva = Array.from(panel.querySelectorAll('[data-lista]'))
+      .find(lista => lista.dataset.lista === listaActiva.dataset.lista);
+    const buscador = nueva?.querySelector('input');
+    if (buscador) {
+      nueva.querySelector('details').open = true;
+      buscador.value = buscadorActivo.value;
+      buscador.dispatchEvent(new Event('input'));
+      buscador.focus({preventScroll:true});
+    } else nueva?.querySelector('button[aria-pressed="true"]')?.focus({preventScroll:true});
+  }
+}
+
 function opcionesDeFamilia() {
   let html = '';
   // Panel de filtros SOLO cuando estás en la familia Chasis.
@@ -9625,6 +9735,7 @@ function renderBusqueda() {
   const _pzFoco = !!(_pzPrev && document.activeElement === _pzPrev);
   // Fila 1: especiales (Todas, Sin Precio, Bajo Pedido). Fila 2: familias.
   const filtros = document.getElementById('filtros-familia');
+  const selectorFamiliaActivo = filtros.querySelector('#opciones-de-familia [data-lista] input:focus');
   filtros.innerHTML =
     '<div id="inv-filtros-rapidos" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px; padding-bottom:16px; border-bottom:2px solid var(--inv-line-ddd6c8,#ddd6c8);">' +
       '<button class="filter-chip ' + (!_filtroFamilia && !_filtroSinPrecio && !_filtroBajoPedido && !_filtroApartadas && !_filtroFotos && !_filtroSinFotos ? 'active' : '') + '" data-inv-acceso="todas" onclick="setFiltro(null)">Todas</button>' +
@@ -9669,7 +9780,8 @@ function renderBusqueda() {
     '</div></details>';
 
   if (_filtroFamilia) filtros.insertAdjacentHTML('beforeend', '<button type="button" class="filter-chip" style="margin:8px 0" onclick="setFiltro(null)">← Volver a familias</button>');
-  filtros.insertAdjacentHTML('beforeend','<div id="opciones-de-familia">' + opcionesDeFamilia() + '</div>');
+  filtros.insertAdjacentHTML('beforeend','<div id="opciones-de-familia"></div>');
+  pintarOpcionesDeFamilia(selectorFamiliaActivo);
   // Si Raúl estaba tecleando en el buscador de la familia, devolverle el cursor.
   // Sin esto, una sincronización de la nube le borraba lo que iba escribiendo.
   if (_famFoco) {
