@@ -575,7 +575,35 @@ header .btn-hdr{font:650 12px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sa
 .ensayo-aside .btn{min-height:39px!important;white-space:normal;text-align:left;font:650 13px/1.32 system-ui!important;border-width:1px!important;border-radius:7px}
 #view-camiones #inv-accesos-inicio{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:13px!important}
 #view-camiones #inv-accesos-inicio [data-inv-acceso]{min-width:0;width:100%;margin:0!important;border:1px solid #cbd4d9!important;background:var(--inv-bg-fff,white)!important;color:var(--inv-fg-17140f,#162f44)!important;border-radius:10px;text-align:left;white-space:normal;overflow:hidden;padding:0 12px 10px!important;font:720 16px/1.25 system-ui!important;text-transform:none;box-shadow:0 2px 4px #1c394514}
-#inv-accesos-inicio [data-inv-acceso]::before{content:'';display:block;height:clamp(78px,8vw,118px);margin:0 -12px 8px;border-top:4px solid var(--acento,#8bb1c9);background:#e4e9e9 var(--foto,none) center/cover no-repeat;}
+:root {
+  --foto-arboles: url("portadas/arboles.webp");
+  --foto-motores: url("portadas/motores.webp");
+  --foto-transmisiones: url("portadas/transmisiones.webp");
+  --foto-turbos: url("portadas/turbos.webp");
+  --foto-compresores: url("portadas/compresores.webp");
+  --foto-diferenciales: url("portadas/diferenciales.webp");
+  --foto-mancuernas: url("portadas/mancuernas.webp");
+  --foto-fundas: url("portadas/fundas.webp");
+  --foto-cabinas: url("portadas/cabinas.webp");
+  --foto-cortes: url("portadas/cortes.webp");
+  --foto-cofres: url("portadas/cofres.webp");
+  --foto-puertas: url("portadas/puertas.webp");
+  --foto-quintaRueda: url("portadas/quintaRueda.webp");
+  --foto-fanclutches: url("portadas/fanclutches.webp");
+  --foto-radiadores: url("portadas/radiadores.webp");
+  --foto-cabezas: url("portadas/cabezas.webp");
+  --foto-monoblocks: url("portadas/monoblocks.webp");
+  --foto-ciguenales: url("portadas/ciguenales.webp");
+  --foto-campanas: url("portadas/campanas.webp");
+  --foto-chasis: url("portadas/chasis.webp");
+  --foto-complementos: url("portadas/complementos.webp");
+  --foto-computadoras: url("portadas/computadoras.webp");
+  --foto-inyectores: url("portadas/inyectores.webp");
+  --foto-arneses: url("portadas/arneses.webp");
+  --foto-ricardo: url("portadas/ricardo.webp");
+  --foto-otros: url("portadas/otros.webp");
+}
+#inv-accesos-inicio [data-inv-acceso]::before{content:'';display:block;height:clamp(98px,10vw,158px);margin:0 -12px 9px;padding:9px;box-sizing:border-box;background:#f7f8f7 var(--foto,none) center/contain no-repeat;background-origin:content-box;}
 #inv-accesos-inicio [data-inv-acceso]::after{content:attr(data-cuenta);display:block;margin-top:3px;font:500 12px/1.3 system-ui;color:var(--inv-fg-666,#486172)}
 #view-camiones #inv-accesos-inicio [data-inv-acceso="fotos"],#view-camiones #inv-accesos-inicio [data-inv-acceso="sin-fotos"]{padding:9px 10px!important;font-size:13px!important;min-height:34px!important}
 #inv-accesos-inicio [data-inv-acceso="fotos"]::before,#inv-accesos-inicio [data-inv-acceso="sin-fotos"]::before,#inv-accesos-inicio [data-inv-acceso="fotos"]::after,#inv-accesos-inicio [data-inv-acceso="sin-fotos"]::after{display:none}
@@ -612,9 +640,15 @@ div:has(>#buscador-piezas-todo),div:has(>#filtro-camiones){max-width:760px!impor
 #resultados-busqueda{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 #resultados-busqueda>*{grid-column:1/-1}#resultados-busqueda>.re-fam:not(:has(.piezas-list)){grid-column:auto}
 #resultados-busqueda .re-fam{background:white;border:1px solid var(--edge);border-radius:13px;margin:0!important;box-shadow:none}
-.re-fam>.card-header{background:white!important;min-height:64px;gap:8px;padding:12px!important;border:0;flex-wrap:wrap}
+.re-fam>.card-header{background:white!important;min-height:96px;gap:8px;padding:12px!important;border:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
 .re-fam .card-title{font:700 18px/1.15 system-ui;color:#153c3b}.re-fam .card-meta{font:500 12px/1.45 system-ui;color:#516667}
-.re-fam>.card-header>div:first-child:before,.re-thumb{content:'';height:42px;width:53px;flex:0 0 53px;border-radius:8px;background:#e9f1ed var(--imagen,none) center/cover no-repeat}
+.re-fam>.card-header>div:first-child:before,.re-thumb{content:'';height:58px;width:76px;flex:0 0 76px;border-radius:8px;background:#f7f8f7 var(--imagen,none) center/contain no-repeat}
+.re-fam .card-meta [onclick]{display:inline-block;white-space:nowrap}
+.re-fam>.card-header>div:first-child,.re-fam>.card-header>div:first-child>div{min-width:0}
+@media(max-width:600px){
+  .re-fam>.card-header{grid-template-columns:minmax(0,1fr);gap:5px}
+  .re-fam>.card-header>div:last-child{justify-self:end}
+}
 .re-fam>.card-header>div:first-child:not([style*='--imagen']):before,.re-thumb:not([style*='--imagen']){content:'▰';display:grid;place-items:center;color:#568477;font:24px system-ui}
 .re-fam>.card-header>div:first-child>span:first-child{font-size:11px!important}
 .re-fam .badge-count{background:#e6f1ec;color:#265242;border-radius:20px}
@@ -5662,17 +5696,7 @@ function pintarPortadasPatio() {
     if (!FAMILIAS.some(f => f.id === familia)) continue;
     const filas = piezas.filter(p => p.familia === familia);
     boton.dataset.cuenta = filas.length + (filas.length === 1 ? ' pieza' : ' piezas');
-    let url = '';
-    for (const p of filas) {
-      const key = _modelKey(p);
-      const medios = (key && MEDIA_MODELO[key]?.media?.length ? MEDIA_MODELO[key].media : PUB[p.id]?.media) || [];
-      if (!Array.isArray(medios)) continue;
-      const foto = medios.find(m => m && m.t !== 'video' && (m.mini || m.web || m.hd || m.url));
-      if (foto) {url = foto.mini || foto.web || foto.hd || foto.url;break;}
-    }
-    const fondo = typeof url === 'string' && url.startsWith('https://') ? 'url(' + JSON.stringify(url) + ')' : 'none';
-    boton.style.setProperty('--foto', fondo);
-    document.documentElement.style.setProperty('--foto-'+familia, fondo);
+    boton.style.setProperty('--foto', 'var(--foto-' + familia + ')');
   }
 }
 function renderCamiones() {
@@ -9769,7 +9793,7 @@ function _renderResultadosBusqueda() {
             ${flecha}
             <div>
               <div class="card-title">${g.titulo || f?.nombre || g.familia}</div>
-              <div class="card-meta">${g.piezas.length} pieza(s)${esFamiliaReparacion(g.familia) ? (function(){ const r=g.piezas.filter(x=>estadoIny(x)==='reconstruido').length, co=g.piezas.filter(x=>estadoIny(x)==='core').length, re=g.piezas.filter(x=>estadoIny(x)==='reparacion').length; return ` · <span onclick="event.stopPropagation();filtrarEstadoIny('reconstruido')" style="cursor:pointer;color:var(--inv-fg-2e7d46,#2e7d46);font-weight:700;text-decoration:${_filtroEstadoIny==='reconstruido'?'underline':'none'}">${r} en venta</span> · <span onclick="event.stopPropagation();filtrarEstadoIny('core')" style="cursor:pointer;color:var(--inv-fg-c9a24b,#c9a24b);font-weight:700;text-decoration:${_filtroEstadoIny==='core'?'underline':'none'}">${co} core(s)</span> · <span onclick="event.stopPropagation();filtrarEstadoIny('reparacion')" style="cursor:pointer;color:var(--inv-fg-2980b9,#2980b9);font-weight:700;text-decoration:${_filtroEstadoIny==='reparacion'?'underline':'none'}">${re} en reparación</span> <span style="color:var(--inv-fg-999,#999);font-weight:400;font-size:11px;">👆 toca para filtrar</span>`; })() : ''}${modoAcordeon && !abierto ? ' · <span style="color:var(--inv-fg-c0392b,#c0392b); font-weight:700;">toca para ver</span>' : ''}</div>
+              <div class="card-meta">${g.piezas.length} ${g.piezas.length === 1 ? 'pieza' : 'piezas'}${esFamiliaReparacion(g.familia) ? (function(){ const r=g.piezas.filter(x=>estadoIny(x)==='reconstruido').length, co=g.piezas.filter(x=>estadoIny(x)==='core').length, re=g.piezas.filter(x=>estadoIny(x)==='reparacion').length; return ` · <span onclick="event.stopPropagation();filtrarEstadoIny('reconstruido')" style="cursor:pointer;color:var(--inv-fg-2e7d46,#2e7d46);font-weight:700;text-decoration:${_filtroEstadoIny==='reconstruido'?'underline':'none'}">${r} en venta</span> · <span onclick="event.stopPropagation();filtrarEstadoIny('core')" style="cursor:pointer;color:var(--inv-fg-c9a24b,#c9a24b);font-weight:700;text-decoration:${_filtroEstadoIny==='core'?'underline':'none'}">${co} core</span> · <span onclick="event.stopPropagation();filtrarEstadoIny('reparacion')" style="cursor:pointer;color:var(--inv-fg-2980b9,#2980b9);font-weight:700;text-decoration:${_filtroEstadoIny==='reparacion'?'underline':'none'}">${re} en reparación</span>`; })() : ''}</div>
             </div>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex:none;">
