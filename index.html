@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="inventario-temas.css?v=20261111-2">
 <script src="inventario-temas.js?v=20261111-2"></script>
 <link rel="stylesheet" href="inventario-personal.css?v=20261111-1">
-<script src="inventario-personal.js?v=20261111-1" defer></script>
+<script src="inventario-personal.js?v=20261204-1" defer></script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📋</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous"></script>
@@ -641,6 +641,14 @@ body>nav button[data-view].active{background:#c7eee1;color:#103c33}body>nav butt
 #inv-volver-familias[hidden] { display:none; }
 #inv-volver-familias:hover { background:#104a40; }
 #inv-volver-familias span { font-size:20px; line-height:1; }
+.inv-familia-resumen {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 14px;
+}
+#inv-familia-patio {
+  border:1px solid var(--edge); border-radius:8px; padding:6px 10px; margin:0 0 8px;
+  color:var(--inv-fg-17140f,#23423b); background:var(--inv-bg-fff,#fff);
+}
+#inv-familia-patio[hidden] { display:none; }
 #info-busqueda{border:0;background:transparent;padding:0;color:#526865;font:500 14px/1.4 system-ui}
 #filtros-familia{display:block;border:1px solid var(--edge);border-radius:14px;background:white;padding:16px;box-shadow:0 2px 4px #153e3909}
 #inv-filtros-rapidos,#filtros-familia>div:has(#buscador-piezas-todo){border-bottom:0!important;margin:0 0 12px!important;padding:0!important}
@@ -1028,14 +1036,14 @@ mostrarEstadoAcceso('pending');
   <div class="ensayo-grid"><div>
   <h3 id="inv-inicio-titulo" style="margin-top:0;">Ver todas las piezas de:</h3>
   <div id="inv-accesos-inicio" class="btn-grid btn-grid-mini" style="margin-bottom:18px">
-    <button class="btn btn-mini" style="background:var(--inv-bg-ffe9a8,#ffe9a8); color:var(--inv-fg-1a1a1a,#1a1a1a); border-color:var(--inv-line-d4a017,#d4a017);" data-inv-acceso="motores" onclick="verTodasPiezas('motores')">Motor</button>
-    <button class="btn btn-mini" style="background:var(--inv-bg-d6ecff,#d6ecff); color:var(--inv-fg-1a1a1a,#1a1a1a); border-color:var(--inv-line-5fa3d8,#5fa3d8);" data-inv-acceso="transmisiones" onclick="verTodasPiezas('transmisiones')">Transmisión</button>
-    <button class="btn btn-mini" style="background:var(--inv-bg-d4d4d4,#d4d4d4); color:var(--inv-fg-1a1a1a,#1a1a1a); border-color:var(--inv-line-999,#999);" data-inv-acceso="chasis" onclick="verTodasPiezas('chasis')">Chasis</button>
-    <button class="btn btn-mini" style="background:var(--inv-bg-cfe9e9,#cfe9e9); color:var(--inv-fg-1a1a1a,#1a1a1a); border-color:var(--inv-line-6db8a0,#6db8a0);" data-inv-acceso="mancuernas" onclick="verTodasPiezas('mancuernas')">Mancuerna</button>
-    <button class="btn btn-mini" style="background:var(--inv-bg-cfe9e9,#cfe9e9); color:var(--inv-fg-1a1a1a,#1a1a1a); border-color:var(--inv-line-6db8a0,#6db8a0);" data-inv-acceso="fundas" onclick="verTodasPiezas('fundas')">Funda</button>
-    <button class="btn btn-mini" style="background:var(--inv-bg-f5d6e8,#f5d6e8); color:var(--inv-fg-1a1a1a,#1a1a1a); border-color:var(--inv-line-c87da8,#c87da8);" data-inv-acceso="cabinas" onclick="verTodasPiezas('cabinas')">Cabina</button>
-    <button class="btn btn-mini" style="background:var(--inv-bg-d6e5d8,#d6e5d8); color:var(--inv-fg-1a1a1a,#1a1a1a); border-color:var(--inv-line-86ad8b,#86ad8b);" data-inv-acceso="cortes" onclick="verTodasPiezas('cortes')">Cortes</button>
-    <button class="btn btn-mini" style="background:var(--inv-bg-f0d8d0,#f0d8d0); color:var(--inv-fg-1a1a1a,#1a1a1a); border-color:var(--inv-line-c89a8a,#c89a8a);" data-inv-acceso="inyectores" onclick="verInyectoresEstados()">Inyectores</button>
+    <button class="btn btn-mini" style="background:var(--inv-bg-ffe9a8,#ffe9a8); color:var(--inv-fg-1a1a1a,#1a1a1a); border-color:var(--inv-line-d4a017,#d4a017);" data-inv-acceso="motores" onclick="setFiltro(this.dataset.invAcceso, true)">Motor</button>
+    <button class="btn btn-mini" style="background:var(--inv-bg-d6ecff,#d6ecff); color:var(--inv-fg-1a1a1a,#1a1a1a); border-color:var(--inv-line-5fa3d8,#5fa3d8);" data-inv-acceso="transmisiones" onclick="setFiltro(this.dataset.invAcceso, true)">Transmisión</button>
+    <button class="btn btn-mini" style="background:var(--inv-bg-d4d4d4,#d4d4d4); color:var(--inv-fg-1a1a1a,#1a1a1a); border-color:var(--inv-line-999,#999);" data-inv-acceso="chasis" onclick="setFiltro(this.dataset.invAcceso, true)">Chasis</button>
+    <button class="btn btn-mini" style="background:var(--inv-bg-cfe9e9,#cfe9e9); color:var(--inv-fg-1a1a1a,#1a1a1a); border-color:var(--inv-line-6db8a0,#6db8a0);" data-inv-acceso="mancuernas" onclick="setFiltro(this.dataset.invAcceso, true)">Mancuerna</button>
+    <button class="btn btn-mini" style="background:var(--inv-bg-cfe9e9,#cfe9e9); color:var(--inv-fg-1a1a1a,#1a1a1a); border-color:var(--inv-line-6db8a0,#6db8a0);" data-inv-acceso="fundas" onclick="setFiltro(this.dataset.invAcceso, true)">Funda</button>
+    <button class="btn btn-mini" style="background:var(--inv-bg-f5d6e8,#f5d6e8); color:var(--inv-fg-1a1a1a,#1a1a1a); border-color:var(--inv-line-c87da8,#c87da8);" data-inv-acceso="cabinas" onclick="setFiltro(this.dataset.invAcceso, true)">Cabina</button>
+    <button class="btn btn-mini" style="background:var(--inv-bg-d6e5d8,#d6e5d8); color:var(--inv-fg-1a1a1a,#1a1a1a); border-color:var(--inv-line-86ad8b,#86ad8b);" data-inv-acceso="cortes" onclick="setFiltro(this.dataset.invAcceso, true)">Cortes</button>
+    <button class="btn btn-mini" style="background:var(--inv-bg-f0d8d0,#f0d8d0); color:var(--inv-fg-1a1a1a,#1a1a1a); border-color:var(--inv-line-c89a8a,#c89a8a);" data-inv-acceso="inyectores" onclick="setFiltro(this.dataset.invAcceso, true)">Inyectores</button>
     <button class="btn btn-mini" id="btn-fotos-inicio" style="background:var(--inv-bg-185fa5,#185FA5); color:var(--inv-fg-fff,#fff); border-color:var(--inv-line-185fa5,#185FA5); font-weight:800; margin-left:16px;" data-inv-acceso="fotos" onclick="verPiezasConFotos()" title="Ver las piezas que ya tienen fotos">📷 Fotos<span id="btn-fotos-count"></span></button>
     <button class="btn btn-mini" style="background:var(--inv-bg-fff,#fff); color:var(--inv-fg-185fa5,#185FA5); border-color:var(--inv-line-185fa5,#185FA5); font-weight:800;" data-inv-acceso="sin-fotos" onclick="verPiezasSinFotos()" title="Ver las piezas a las que les falta foto">📷❌ Sin fotos<span id="btn-sinfotos-count"></span></button>
   </div>
@@ -1102,7 +1110,10 @@ mostrarEstadoAcceso('pending');
       <span aria-hidden="true">←</span> Volver a familias
     </button>
   </div>
-  <div class="info-bar" id="info-busqueda">Selecciona una familia para ver todas sus piezas.</div>
+  <div class="inv-familia-resumen">
+    <div class="info-bar" id="info-busqueda">Selecciona una familia para ver todas sus piezas.</div>
+    <button type="button" id="inv-familia-patio" class="btn btn-mini" hidden onclick="verPatioEHistorialFamilia()">Patio e historial</button>
+  </div>
   <div class="filters" id="filtros-familia" style="margin-bottom:16px"></div>
   <div id="resultados-busqueda"></div>
 </section>
@@ -7324,6 +7335,10 @@ function verFamiliaBuscada(famId, texto) {
 }
 
 // Item de pieza con info del camión origen (para los botones rápidos)
+function botonDesarmarCorte(p) {
+  return p.familia === 'cortes' && !p.desarmado && !p.vendida ? `<button class="btn btn-small btn-mini solo-editor" style="background:var(--inv-bg-e5f0e7,#e5f0e7);border-color:var(--inv-line-8bb090,#8bb090);color:var(--inv-fg-224b2c,#224b2c);" onclick="desarmarCorte('${p.id}')">🔧 Desarmar</button>` : '';
+}
+
 function renderPiezaItemConCamion(p) {
   const f = FAMILIAS.find(x => x.id === p.familia);
   const camion = DATA.camiones.find(c => c.id === p.camionId);
@@ -7365,7 +7380,7 @@ function renderPiezaItemConCamion(p) {
           ${puedeFacturarse(p) ? `<button class="btn btn-small btn-mini" style="background:var(--inv-bg-17140f,#17140f);color:var(--inv-fg-fff,#fff);border-color:var(--inv-line-17140f,#17140f);" onclick="facturarPieza('${p.id}')" title="Adelantar la factura con el número de serie ya puesto">🧾</button>` : ''}
           ${botonApartar(p)}
           ${botonFotos(p)}
-          ${p.familia === 'cortes' && !p.desarmado && !p.vendida ? `<button class="btn btn-small btn-mini solo-editor" style="background:var(--inv-bg-e5f0e7,#e5f0e7);border-color:var(--inv-line-8bb090,#8bb090);color:var(--inv-fg-224b2c,#224b2c);" onclick="desarmarCorte('${p.id}')">🔧 Desarmar</button>` : ''}
+          ${botonDesarmarCorte(p)}
                     
           ${p.desarmado ? '' : `<button class="btn btn-small btn-mini solo-editor" onclick="toggleBajoPedido('${p.id}')" title="Sin existencia / bajo pedido">${p.bajoPedido ? '📦✓' : '📦'}</button>
           <button class="btn btn-small btn-mini solo-editor" onclick="editarPieza('${p.id}')">Editar</button>`}
@@ -9686,6 +9701,11 @@ function abrirFamiliaEnPiezas(familia) {
   window.scrollTo(0, 0);
 }
 
+function verPatioEHistorialFamilia() {
+  if (_filtroFamilia === 'inyectores') verInyectoresEstados();
+  else if (_filtroFamilia) verTodasPiezas(_filtroFamilia);
+}
+
 function volverAFamilias() {
   setFiltro(null);
   document.getElementById('inv-piezas-titulo').focus({preventScroll:true});
@@ -9905,6 +9925,9 @@ function renderBusqueda() {
     '</div></details>';
 
   document.getElementById('inv-volver-familias').hidden = !_filtroFamilia;
+  const patio = document.getElementById('inv-familia-patio');
+  patio.hidden = !_filtroFamilia;
+  patio.textContent = _filtroFamilia === 'inyectores' ? 'Estados e historial' : 'Patio e historial';
   filtros.insertAdjacentHTML('beforeend','<div id="opciones-de-familia"></div>');
   pintarOpcionesDeFamilia(selectorFamiliaActivo);
   // Si Raúl estaba tecleando en el buscador de la familia, devolverle el cursor.
@@ -10129,6 +10152,7 @@ function _renderResultadosBusqueda() {
                     ${puedeFacturarse(p) ? `<button class="btn btn-small btn-mini" style="background:var(--inv-bg-17140f,#17140f);color:var(--inv-fg-fff,#fff);border-color:var(--inv-line-17140f,#17140f);" onclick="facturarPieza('${p.id}')" title="Adelantar la factura con el número de serie ya puesto">🧾</button>` : ''}
                     ${botonApartar(p)}
                     ${botonFotos(p)}
+                    ${p.familia === 'cortes' ? botonDesarmarCorte(p) : ''}
                                         
                     <button class="btn btn-small btn-mini solo-editor" onclick="toggleBajoPedido('${p.id}')" title="Sin existencia / bajo pedido">${p.bajoPedido ? '📦✓' : '📦'}</button>
                     <button class="btn btn-small btn-mini solo-editor" onclick="editarPieza('${p.id}')">Editar</button>
@@ -10145,8 +10169,9 @@ function _renderResultadosBusqueda() {
   }).join('');
 }
 
-function setFiltro(id) {
-  const cambioFamilia = id !== _filtroFamilia;
+function setFiltro(id, desdeInicio = false) {
+  const cambioFamilia = desdeInicio || id !== _filtroFamilia;
+  if (desdeInicio) _buscaPzTexto = '';
   _filtroFamilia = id;
   _filtroSinPrecio = false;
   _filtroBajoPedido = false;
@@ -10155,12 +10180,13 @@ function setFiltro(id) {
   _filtroSinFotos = false;
   segmentoPorFamilia.clear();
   // Al cambiar de familia, resetear los filtros de chasis.
-  if (id !== 'chasis') { _filtroChasisConsec = null; _filtroChasisBaja = null; _filtroChasisMarca = null; _filtroChasisAnio = null; }
+  if (cambioFamilia || id !== 'chasis') { _filtroChasisConsec = null; _filtroChasisBaja = null; _filtroChasisMarca = null; _filtroChasisAnio = null; }
   if (cambioFamilia || !FAM_CON_EJE.includes(id)) _filtroLibras = _filtroMarcaEje = _filtroPasoEje = null;
-  if (id !== 'arneses') { _filtroArnesZona = null; _filtroArnesTipo = null; }
+  if (cambioFamilia || id !== 'arneses') { _filtroArnesZona = null; _filtroArnesTipo = null; }
   _filtroModelo = _filtroAtributoPieza = null;
   if (cambioFamilia || FAM_CON_MARCA_CAMION.indexOf(id) === -1) { _filtroMarcaCam = null; _filtroTextoFam = ''; }
-  renderBusqueda();
+  if (desdeInicio) showView('buscar');
+  else renderBusqueda();
 }
 
 function toggleSinPrecio() {

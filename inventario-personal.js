@@ -78,7 +78,7 @@
         var b=home.querySelector('[data-inv-acceso="'+d[0]+'"]');
         if(!b && prefs.inicio.indexOf(d[0])>=0){
           b=el('button','btn btn-mini',d[1]);b.type='button';b.dataset.invAcceso=d[0];
-          b.addEventListener('click',function(){if(typeof window.verTodasPiezas==='function')window.verTodasPiezas(d[0]);});home.appendChild(b);
+          b.addEventListener('click',function(){if(typeof window.setFiltro==='function')window.setFiltro(d[0],true);});home.appendChild(b);
         }
       });
       order(home,'inicio');

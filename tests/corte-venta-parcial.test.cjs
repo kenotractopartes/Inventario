@@ -63,7 +63,7 @@ function env(){
     'componenteRetenidoDeCorte','confirmarVentaCorte','confirmarVenta','precioVentaRegistrada','resumenVentaCorte','fmtDinero',
     'datosPendientesDeCorte','avisosDatosCorte','marcarCamposPendientesCorte','origenCorteInfo','familiaLlevaEstado',
     'editarPieza','guardarEdicionPieza','parsearPrecioRange','_folioClave','piezaConFolio','avisoFolioRepetido',
-    'deshacerUltima','reactivarPieza','formatExtras','renderPiezaItem','renderPiezaItemConCamion','renderVentas',
+    'deshacerUltima','reactivarPieza','formatExtras','renderPiezaItem','renderPiezaItemConCamion','botonDesarmarCorte','renderVentas',
     'excelFilaCorte','excelFilaDe','_saleEnCatalogo'])vm.runInContext(func(n),c);
   c.DATA=c.normalizarData(c.DATA);
   c._invSync.base=Merge.clone(c.DATA);
