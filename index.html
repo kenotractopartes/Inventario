@@ -3381,6 +3381,7 @@ function empujarAFirebase() {
 function normalizarData(obj) {
   // obj puede traer _key, _origen, _ts — se ignoran, no entran a DATA
   const d = {
+    ...(obj.revisionesFichasWeb ? {revisionesFichasWeb:obj.revisionesFichasWeb} : {}),
     camiones: Array.isArray(obj.camiones) ? obj.camiones : [],
     piezas: Array.isArray(obj.piezas) ? obj.piezas : [],
     catalogos: obj.catalogos || JSON.parse(JSON.stringify(CATALOGOS_DEFAULT)),

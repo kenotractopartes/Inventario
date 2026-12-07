@@ -13,13 +13,13 @@
     return corte.rules.find(r => r.family === p.familia && normal(r.model) === normal(p.modelo) &&
       (!r.brand || normal(r.brand) === normal(p.marca || p.camionMarca)));
   }
-  function estado(p) { return p.revisionFichaTienda?.estado || 'pendiente'; }
+  function estado(decision) { return decision?.estado || 'pendiente'; }
   function disponibles(p) {
     const r = sugerencia(p);
     return r ? r.prices.map(id => variantes.get(id)).filter(Boolean) : [];
   }
-  function leerFilas(piezas) {
-    return piezas.filter(p => p && (estado(p) !== 'pendiente' || (CatalogoStock.disponible(p) && sugerencia(p))));
+  function leerFilas(piezas, revisiones) {
+    return piezas.filter(p => p && (estado(revisiones[p.id]) !== 'pendiente' || (CatalogoStock.disponible(p) && sugerencia(p))));
   }
   // Firebase vuelve a ejecutar esta función con la versión más reciente ante escrituras simultáneas.
   function aplicar(raw, op) {
@@ -27,8 +27,10 @@
     const pos = raw.piezas.findIndex(p => p?.id === op.id);
     if (pos < 0) return;
     const pieza = raw.piezas[pos];
-    if ((pieza.revisionFichaTienda?.revision || '') !== op.anterior) return;
-    const previa = estado(pieza);
+    const revisiones = raw.revisionesFichasWeb || {};
+    const actual = revisiones[pieza.id];
+    if ((actual?.revision || '') !== op.anterior) return;
+    const previa = estado(actual);
     if (op.estado === 'pendiente' ? previa === 'pendiente' : previa !== 'pendiente') return;
     if (op.estado !== 'pendiente' && (!CatalogoStock.disponible(pieza) || !sugerencia(pieza) ||
         sugerencia(pieza) !== op.regla)) return;
@@ -38,12 +40,9 @@
       if (!v) return;
       Object.assign(decision, {productId:v.productId, priceId:v.priceId, nombre:v.name, variante:v.variant, url:v.url});
     }
-    const piezas = raw.piezas.slice();
-    piezas[pos] = {...pieza, revisionFichaTienda:decision};
-    return {...raw, piezas, _ts:Math.max(Date.now(), Number(raw._ts || 0) + 1), _key:EDITOR_KEY, _origen:DEVICE_ID};
+    return {...raw, revisionesFichasWeb:{...revisiones, [pieza.id]:decision}, _ts:Math.max(Date.now(), Number(raw._ts || 0) + 1), _key:EDITOR_KEY, _origen:DEVICE_ID};
   }
-  function mostrarDetalle(p) {
-    const decision = p.revisionFichaTienda;
+  function mostrarDetalle(p, decision) {
     const r = sugerencia(p);
     const opts = disponibles(p);
     const v = tab === 'vinculada' ? {name:decision.nombre,variant:decision.variante,url:decision.url,priceId:decision.priceId}
@@ -70,13 +69,14 @@
     if (!fbListo || !_invSync.base || !firebase.auth().currentUser) {
       cont.textContent='Esperando la lectura compartida de Inventario…'; vista=null; return;
     }
-    const todas = leerFilas(DATA.piezas);
-    const filas = todas.filter(p => estado(p) === tab);
+    const revisiones = DATA.revisionesFichasWeb || {};
+    const todas = leerFilas(DATA.piezas, revisiones);
+    const filas = todas.filter(p => estado(revisiones[p.id]) === tab);
     const actual = filas.find(p => p.id === seleccion) || filas[0];
     if (seleccion !== actual?.id) precio='';
     seleccion=actual?.id || ''; vista=null;
-    const barra = Object.entries(estados).map(([k,label]) => '<button class="btn" data-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+label+' · '+todas.filter(p=>estado(p)===k).length+'</button>').join('');
-    const detalle = actual ? mostrarDetalle(actual) : '';
+    const barra = Object.entries(estados).map(([k,label]) => '<button class="btn" data-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+label+' · '+todas.filter(p=>estado(revisiones[p.id])===k).length+'</button>').join('');
+    const detalle = actual ? mostrarDetalle(actual, revisiones[actual.id]) : '';
     const scroll = cont.querySelector('.wf-rows')?.scrollTop || 0;
     cont.innerHTML='<div class="wf-tabs">'+barra+'</div><div class="wf-grid"><div class="wf-rows">'+(filas.map(p=>
       '<button class="wf-row" data-pieza="'+esc(p.id)+'" aria-current="'+(p===actual)+'"><b>'+esc(etiqueta(p))+'</b><small>'+esc(p.familia)+'</small></button>').join('') || '<p>Sin piezas en esta lista.</p>')+'</div>'+detalle+'</div>';
