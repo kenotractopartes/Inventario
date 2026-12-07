@@ -65,7 +65,8 @@
     }
     try {
       const esBlanca = anterior.rol === 'blanca';
-      const consulta = folio ? pagos.child(folio) : esBlanca ? pagos.limitToLast(100)
+      const consulta = folio ? pagos.child(folio) : anterior.rol === 'direccion'
+        ? pagos.orderByChild('recibido').limitToLast(100) : esBlanca ? pagos.limitToLast(100)
         : pagos.orderByChild('vendedor').equalTo(anterior.uid).limitToLast(100);
       const resultado = await consulta.get();
       if (permisos !== anterior || peticion !== solicitud) return;
@@ -136,13 +137,17 @@
     try {
       const rol = (await db.ref('seguimiento_pagos_roles').child(user.uid).get()).val();
       if (actual !== generacion) return;
-      if (rol !== 'blanca' && rol !== 'vendedor') {
+      if (rol !== 'blanca' && rol !== 'vendedor' && rol !== 'direccion') {
         mensaje.textContent = 'Esta cuenta aún no tiene acceso a Seguimiento de pagos.';
         return;
       }
       permisos = {uid:user.uid, rol};
       recibir.hidden = rol !== 'vendedor';
-      vista.textContent = rol === 'blanca' ? 'Revisión de comprobantes · Blanca' : 'Comprobantes de tus pedidos';
+      vista.textContent = {
+        blanca: 'Revisión de comprobantes · Blanca',
+        vendedor: 'Comprobantes de tus pedidos',
+        direccion: 'Estados de pago de todos los pedidos · Dirección',
+      }[rol];
       contenido.hidden = false;
       mensaje.textContent = '';
       await cargar();
