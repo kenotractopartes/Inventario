@@ -19,6 +19,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js" crossorigin="anonymous"></script>
 <link rel="stylesheet" href="media-video-preview.css?v=20260928-1">
+<script defer src="web-fichas-corte.js?v=20261207"></script>
+<script defer src="web-fichas.js?v=20261207"></script>
+<link rel="stylesheet" href="web-fichas.css?v=20261207">
 <script src="catalogo-stock.js?v=20261019-1"></script>
 <script src="media-video-preview.js?v=20261203-2"></script>
 <!-- ═══════════════ 📦 ENVÍOS — estilos ═══════════════ -->
@@ -1132,7 +1135,14 @@ mostrarEstadoAcceso('pending');
 
 <!-- CAMBIOS PARA LA PÁGINA WEB (para quien la actualiza en Leadway) -->
 <section class="view" id="view-web">
-  <h2>🌐 Cambios para la página web</h2>
+  <h2>Página web</h2>
+  <section id="web-revision" aria-label="Revisión de fichas de tienda">
+    <h3>En patio, agotadas en la tienda</h3>
+    <p>Compara cada pieza con las fichas del corte del 7 de diciembre de 2026. El vínculo se guarda en Inventario para todo el equipo.</p>
+    <div id="web-revision-lista">Cargando revisión…</div>
+    <p role="status" id="web-revision-aviso"></p>
+  </section>
+  <details class="card"><summary>Movimientos y herramientas de publicación</summary>
   <div class="info-bar">Lista de trabajo para quien actualiza <strong>tractopartes.com</strong>: qué hay que <strong>bajar</strong> porque ya se vendió y qué hay que <strong>subir</strong> porque acaba de entrar. Se saca solo del inventario — nadie tiene que avisar nada.</div>
   <div style="display:flex; gap:8px; align-items:center; margin:14px 0; flex-wrap:wrap;">
     <span style="font-size:14px; font-weight:700; color:var(--inv-fg-555,#555);">Movimientos desde:</span>
@@ -1159,6 +1169,7 @@ mostrarEstadoAcceso('pending');
     </div>
   </div>
   <div id="web-lista"></div>
+  </details>
 </section>
 
 <!-- SALIDAS A REPARACIÓN -->
@@ -8100,6 +8111,7 @@ function _webFila(p, tipo){
 
 let _webIniciado = false;
 function renderWeb(){
+  if (window.WebFichas) WebFichas.render();
   // La primera vez arranca en los últimos 30 días: es el periodo que de verdad
   // le sirve a quien actualiza la web, no todo el historial.
   if (!_webIniciado) {
