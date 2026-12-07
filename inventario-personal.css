@@ -55,7 +55,6 @@
 body > header [data-inv-barra][hidden],
 body > header [data-inv-menu][hidden],
 body > header [data-inv-ordenar-barra][hidden] { display:none !important; }
-body > header a[data-inv-barra="pagos"] { text-decoration:none; }
 @media (min-width:481px) {
   body > header [data-inv-ordenar-barra].btn-hdr { min-width:32px; }
 }

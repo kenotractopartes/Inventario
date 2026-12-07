@@ -6,8 +6,8 @@
 <title>Inventario de Patio · Tracto Partes Magaña</title>
 <link rel="stylesheet" href="inventario-temas.css?v=20261111-2">
 <script src="inventario-temas.js?v=20261111-2"></script>
-<link rel="stylesheet" href="inventario-personal.css?v=20261207-1">
-<script src="inventario-personal.js?v=20261207-1" defer></script>
+<link rel="stylesheet" href="inventario-personal.css?v=20261207-2">
+<script src="inventario-personal.js?v=20261207-2" defer></script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📋</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous"></script>
@@ -889,7 +889,6 @@ html[data-inv-tema] #view-buscar h2,html[data-inv-tema] #view-camiones h3,html[d
          de la pared. Va en ROJO y pegado a Envíos porque es lo que se mira de
          reojo mil veces al día, no algo que se busca en un menú. -->
     <button data-inv-barra="pendientes" class="btn-hdr piz-btn" onclick="alTeclear('pizAbrir')" title="Pendientes del mostrador — lo que sale en la pantalla de la pared">📋 Pendientes</button>
-    <a class="btn-hdr" data-inv-barra="pagos" data-pagos-url="/seguimiento-pagos.html" hidden>Depósitos Banregio</a>
     <button data-inv-barra="envios" class="btn-hdr envios-btn" onclick="alTeclear('abrirEnvios')" title="Cuánto ha costado enviar a cada ciudad">📦 Envíos</button>
     <!-- 🧰 SALIDAS DE TALLER — qué material sale, quién lo pidió y cada cuándo.
          Va pegado a Envíos porque son de la misma familia: dinero que se va
@@ -907,7 +906,6 @@ html[data-inv-tema] #view-buscar h2,html[data-inv-tema] #view-camiones h3,html[d
        del encabezado; en pantalla grande nunca se muestran. -->
   <div class="eng-panel izq" id="eng-panel-izq">
     <button type="button" data-inv-ordenar-barra hidden>⇅ Ordenar accesos</button>
-    <button type="button" data-inv-menu="pagos" hidden>Depósitos Banregio</button>
     <button data-inv-menu="envios" onclick="engCerrar(); alTeclear('abrirEnvios')">📦 Envíos</button>
     <button data-inv-menu="sat" onclick="engCerrar(); alTeclear('abrirSat')">🔎 Buscador SAT</button>
     <button data-inv-menu="burrito" onclick="engCerrar(); alTeclear('abrirBurrito')">🫏 El Burrito Feliz</button>

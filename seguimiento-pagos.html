@@ -3,28 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Depósitos Banregio · Inventario de Raúl</title>
+  <title>Confirmación de pagos · Tracto Partes Magaña</title>
   <link rel="stylesheet" href="seguimiento-pagos.css">
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" crossorigin="anonymous" defer></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" crossorigin="anonymous" defer></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js" crossorigin="anonymous" defer></script>
-  <script src="inventario-pagos-config.js?v=depositos-inventario" defer></script>
-  <script src="consulta-depositos.js" defer></script>
 </head>
 <body>
   <main>
     <header>
       <a href="./">← Inventario de Raúl</a>
-      <h1>Depósitos Banregio</h1>
-      <p>Consulta el estado del depósito de un cliente por folio. Blanca confirma el abono al revisarlo en Banregio.</p>
+      <h1>Confirmación de pagos</h1>
+      <p>Pide a Dirección que confirme el pago del folio antes de liberar la mercancía.</p>
     </header>
-    <form id="consulta-deposito" hidden>
-      <label>Folio del pedido <input name="folio" type="search" maxlength="40" placeholder="Ej. PED-123" required></label>
-      <button type="submit">Consultar</button>
-      <button type="reset">Limpiar</button>
-    </form>
-    <p role="status" id="mensaje-deposito">Comprobando tu sesión de Inventario…</p>
-    <section id="resultado-deposito" aria-label="Estado del depósito"></section>
   </main>
 </body>
 </html>

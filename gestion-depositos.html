@@ -9,14 +9,14 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js" crossorigin="anonymous" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" crossorigin="anonymous" defer></script>
   <script src="inventario-pagos-config.js" defer></script>
-  <script src="seguimiento-pagos.js" defer></script>
+  <script src="seguimiento-pagos.js?v=consulta-direccion" defer></script>
 </head>
 <body>
   <main>
     <header>
       <a href="./">← Inventario de Raúl</a>
-      <h1>Gestión de depósitos Banregio</h1>
-      <p>Registra y revisa los comprobantes de depósitos de clientes en Banregio.</p>
+      <h1>Gestión de comprobantes</h1>
+      <p>Registro y revisión de comprobantes de pedidos.</p>
       <p id="vista"></p>
       <button id="salir" type="button" hidden>Cerrar sesión de pagos</button>
     </header>
@@ -26,7 +26,7 @@
       <button>Entrar</button>
     </form>
     <div id="contenido" hidden>
-      <form id="consulta">
+      <form id="consulta" hidden>
         <label>Folio del pedido <input name="folio" type="search" maxlength="40" placeholder="Ej. PED-123"></label>
         <button>Consultar</button>
         <button type="reset">Ver listado</button>

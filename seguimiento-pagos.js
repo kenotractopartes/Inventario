@@ -55,7 +55,7 @@
   }
 
   async function cargar() {
-    if (!permisos) return;
+    if (!permisos || permisos.rol === 'vendedor') return;
     const anterior = permisos;
     const peticion = ++solicitud;
     const folio = consultar.elements.folio.value.trim().toUpperCase();
@@ -65,9 +65,8 @@
     }
     try {
       const esBlanca = anterior.rol === 'blanca';
-      const consulta = folio ? pagos.child(folio) : anterior.rol === 'direccion'
-        ? pagos.orderByChild('recibido').limitToLast(100) : esBlanca ? pagos.limitToLast(100)
-        : pagos.orderByChild('vendedor').equalTo(anterior.uid).limitToLast(100);
+      const consulta = folio ? pagos.child(folio) : esBlanca
+        ? pagos.limitToLast(100) : pagos.orderByChild('recibido').limitToLast(100);
       const resultado = await consulta.get();
       if (permisos !== anterior || peticion !== solicitud) return;
       const filas = [];
@@ -105,16 +104,19 @@
         await pagos.child(folio).update(cambios);
       }
       if (permisos !== acceso) return;
-      mensaje.textContent = 'Estado guardado.';
       if (!previo) {
         recibir.reset();
-        consultar.elements.folio.value = folio;
+        mensaje.textContent = 'Comprobante registrado. Consulta el estado con Dirección antes de liberar la mercancía.';
+        return;
       }
+      mensaje.textContent = 'Estado guardado.';
       await cargar();
     } catch {
       if (permisos === acceso) {
         await cargar();
-        mensaje.textContent = 'No se confirmó el guardado. Revisa si el folio ya existe o si cambió de estado.';
+        mensaje.textContent = previo
+          ? 'No se confirmó el cambio. Revisa el estado actual del folio.'
+          : 'No se confirmó el registro. Consulta el folio con Dirección.';
       }
     } finally {
       boton.disabled = false;
@@ -129,6 +131,8 @@
     vista.textContent = '';
     consultar.reset();
     recibir.reset();
+    consultar.hidden = true;
+    recibir.hidden = true;
     contenido.hidden = true;
     salida.hidden = !user;
     entrada.hidden = !!user;
@@ -142,15 +146,19 @@
         return;
       }
       permisos = {uid:user.uid, rol};
-      recibir.hidden = rol !== 'vendedor';
+      const soloRegistro = rol === 'vendedor';
+      consultar.hidden = soloRegistro;
+      recibir.hidden = !soloRegistro;
       vista.textContent = {
         blanca: 'Revisión de comprobantes · Blanca',
-        vendedor: 'Comprobantes de tus pedidos',
+        vendedor: 'Registro de comprobantes',
         direccion: 'Estados de pago de todos los pedidos · Dirección',
       }[rol];
       contenido.hidden = false;
-      mensaje.textContent = '';
-      await cargar();
+      mensaje.textContent = soloRegistro
+        ? 'Pide a Dirección que confirme el pago antes de liberar la mercancía.'
+        : '';
+      if (!soloRegistro) await cargar();
     } catch {
       if (actual === generacion) mensaje.textContent = 'No se pudieron comprobar los permisos. Recarga para intentar otra vez.';
     }

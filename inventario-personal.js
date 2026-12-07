@@ -14,22 +14,6 @@
     homeDefaults.forEach(function(id){var b=home.querySelector('[data-inv-acceso="'+id+'"]');var d=homeDefs.find(function(x){return x[0]===id;});if(b&&d)d[1]=b.textContent.replace(/\s*\(\d+\)\s*$/,'').trim();});
     var desktop=Array.from(document.querySelectorAll('body > header [data-inv-barra]'));
     var mobile=Array.from(document.querySelectorAll('#eng-panel-izq [data-inv-menu]'));
-    var pay=desktop.find(function(node){return node.dataset.invBarra==='pagos';});
-    var payMenu=mobile.find(function(node){return node.dataset.invMenu==='pagos';});
-    if(pay && payMenu && pay.dataset.pagosUrl){
-      try{
-        var url=new URL(pay.dataset.pagosUrl,location.origin);
-        var local=location.hostname==='127.0.0.1' && url.origin===location.origin;
-        if((local || url.protocol==='https:') && !url.username && !url.password && !url.search && !url.hash){
-          pay.href=url.href;
-          pay.target='_blank';
-          pay.rel='noopener noreferrer';
-          pay.hidden=false;
-          payMenu.hidden=false;
-          payMenu.addEventListener('click',function(){engCerrar();pay.click();});
-        }
-      }catch(e){ /* No mostrar un acceso sin destino válido. */ }
-    }
     var barDefs=desktop.filter(function(node){return !node.hidden;}).map(function(node){
       return [node.dataset.invBarra,node.getAttribute('aria-label') || node.textContent.trim()];
     });
