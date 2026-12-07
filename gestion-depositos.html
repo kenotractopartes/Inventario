@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gestión de depósitos · Inventario de Raúl</title>
+  <link rel="stylesheet" href="seguimiento-pagos.css">
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" crossorigin="anonymous" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js" crossorigin="anonymous" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" crossorigin="anonymous" defer></script>
+  <script src="inventario-pagos-config.js" defer></script>
+  <script src="seguimiento-pagos.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <a href="./">← Inventario de Raúl</a>
+      <h1>Gestión de depósitos Banregio</h1>
+      <p>Registra y revisa los comprobantes de depósitos de clientes en Banregio.</p>
+      <p id="vista"></p>
+      <button id="salir" type="button" hidden>Cerrar sesión de pagos</button>
+    </header>
+    <form id="entrada" hidden>
+      <label>Correo de tu cuenta <input name="correo" type="email" autocomplete="username" required></label>
+      <label>Contraseña <input name="clave" type="password" autocomplete="current-password" required></label>
+      <button>Entrar</button>
+    </form>
+    <div id="contenido" hidden>
+      <form id="consulta">
+        <label>Folio del pedido <input name="folio" type="search" maxlength="40" placeholder="Ej. PED-123"></label>
+        <button>Consultar</button>
+        <button type="reset">Ver listado</button>
+      </form>
+      <form id="recibir" hidden>
+        <label>Folio con comprobante recibido <input name="folio" required maxlength="40" placeholder="Ej. PED-123"></label>
+        <button>Registrar recibido</button>
+      </form>
+      <section aria-label="Seguimiento por folio" id="lista"></section>
+    </div>
+    <p role="status" id="mensaje">Comprobando acceso…</p>
+  </main>
+</body>
+</html>

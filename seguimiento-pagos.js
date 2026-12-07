@@ -46,7 +46,7 @@
       const accion = elemento('button', revisar ? 'Iniciar revisión' : 'Confirmar pago acreditado');
       accion.type = 'button';
       accion.addEventListener('click', () => {
-        if (!revisar && !window.confirm('¿Confirmas que viste el abono del folio ' + id + ' en el banco?')) return;
+        if (!revisar && !window.confirm('¿Confirmas que viste el abono del folio ' + id + ' en Banregio?')) return;
         guardar(id, pago, accion);
       });
       articulo.append(accion);
