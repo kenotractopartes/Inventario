@@ -6,8 +6,8 @@
 <title>Inventario de Patio · Tracto Partes Magaña</title>
 <link rel="stylesheet" href="inventario-temas.css?v=20261111-2">
 <script src="inventario-temas.js?v=20261111-2"></script>
-<link rel="stylesheet" href="inventario-personal.css?v=20261111-1">
-<script src="inventario-personal.js?v=20261204-1" defer></script>
+<link rel="stylesheet" href="inventario-personal.css?v=20261207-1">
+<script src="inventario-personal.js?v=20261207-1" defer></script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📋</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous"></script>
@@ -867,14 +867,15 @@ html[data-inv-tema] #view-buscar h2,html[data-inv-tema] #view-camiones h3,html[d
          más Dormidas cuando aparece. En la computadora este engrane NO existe
          y los botones se ven sueltos, tal como Raúl los conoce. -->
     <button class="eng" id="eng-izq" onclick="engAbrir('izq')" title="Herramientas" aria-label="Herramientas">⚙️</button>
-    <button class="btn-hdr dormidas" id="btn-dormidas" onclick="verDormidas()" title="Piezas que llevan mucho sin venderse" style="display:none;">🐌 Dormidas</button>
-    <button class="btn-hdr" onclick="renderCamiones(); openModal('modal-ultimos')" title="Últimos registros creados">📋 Últimos</button>
-    <button class="btn-hdr solo-editor" onclick="renderHistorialAcciones(); openModal('modal-historial')" title="Historial de acciones de esta sesión">🕐 Historial</button>
-    <button class="btn-hdr deshacer solo-editor" onclick="deshacerUltima()" title="Deshacer última acción">↩︎ Deshacer</button>
-    <button class="btn-hdr" id="btn-catalogo" type="button" onclick="document.getElementById('dialogo-catalogo').showModal()" aria-haspopup="dialog" title="Compartir catálogo con clientes">📖 Catálogo</button>
-    <button class="btn-hdr" id="btn-inv-tema" type="button" disabled aria-label="Cambiar colores del inventario" aria-haspopup="dialog" aria-controls="inv-temas" title="Cambiar colores en este navegador">✏️</button>
+    <button data-inv-barra="dormidas" class="btn-hdr dormidas" id="btn-dormidas" onclick="verDormidas()" title="Piezas que llevan mucho sin venderse" style="display:none;">🐌 Dormidas</button>
+    <button data-inv-barra="ultimos" class="btn-hdr" onclick="renderCamiones(); openModal('modal-ultimos')" title="Últimos registros creados">📋 Últimos</button>
+    <button data-inv-barra="historial" class="btn-hdr solo-editor" onclick="renderHistorialAcciones(); openModal('modal-historial')" title="Historial de acciones de esta sesión">🕐 Historial</button>
+    <button data-inv-barra="deshacer" class="btn-hdr deshacer solo-editor" onclick="deshacerUltima()" title="Deshacer última acción">↩︎ Deshacer</button>
+    <button data-inv-barra="catalogo" class="btn-hdr" id="btn-catalogo" type="button" onclick="document.getElementById('dialogo-catalogo').showModal()" aria-haspopup="dialog" title="Compartir catálogo con clientes">📖 Catálogo</button>
+    <button data-inv-barra="colores" class="btn-hdr" id="btn-inv-tema" type="button" disabled aria-label="Cambiar colores del inventario" aria-haspopup="dialog" aria-controls="inv-temas" title="Cambiar colores en este navegador">✏️</button>
   </div>
   <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end;">
+    <button class="btn-hdr" type="button" data-inv-ordenar-barra hidden title="Ordenar accesos de la barra" aria-label="Ordenar accesos de la barra">⇅</button>
     <div id="sync-estado" style="font-size:12px; color:var(--inv-fg-e8e2d5,#e8e2d5); font-family:Arial,sans-serif; font-weight:600; white-space:nowrap;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--inv-bg-c9a24b,#c9a24b);margin-right:6px;"></span>Conectando…</div>
     <div id="modo-badge" style="background:var(--inv-bg-fff,#fff); padding:3px 10px; border-radius:2px;"></div>
     <!-- 🫏 EL BURRITO FELIZ — el menú de los mariscos que siempre piden,
@@ -887,19 +888,15 @@ html[data-inv-tema] #view-buscar h2,html[data-inv-tema] #view-camiones h3,html[d
     <!-- 📋 PENDIENTES — lo que hay que hacer hoy, y lo que sale en la pantalla
          de la pared. Va en ROJO y pegado a Envíos porque es lo que se mira de
          reojo mil veces al día, no algo que se busca en un menú. -->
-    <button class="btn-hdr piz-btn" onclick="alTeclear('pizAbrir')" title="Pendientes del mostrador — lo que sale en la pantalla de la pared">📋 Pendientes</button>
-    <!-- 🚦 ¿YA CAYÓ? — confirmar con el Banco de México que la transferencia
-         del cliente se liquidó, ANTES de entregarle la pieza. Va aquí, entre
-         Pendientes y Envíos, porque muchas veces el comprobante le llega a
-         quien está atendiendo, no a Maura. NO crea ingresos ni suma a nada. -->
-    <button class="btn-hdr sem-btn" onclick="alTeclear('semAbrirRaul')" title="¿Ya cayó la transferencia del cliente? Confirmar con el Banco de México">🚦 ¿Ya cayó?</button>
-    <button class="btn-hdr envios-btn" onclick="alTeclear('abrirEnvios')" title="Cuánto ha costado enviar a cada ciudad">📦 Envíos</button>
+    <button data-inv-barra="pendientes" class="btn-hdr piz-btn" onclick="alTeclear('pizAbrir')" title="Pendientes del mostrador — lo que sale en la pantalla de la pared">📋 Pendientes</button>
+    <a class="btn-hdr" data-inv-barra="pagos" data-pagos-url="" hidden>Seguimiento de pagos</a>
+    <button data-inv-barra="envios" class="btn-hdr envios-btn" onclick="alTeclear('abrirEnvios')" title="Cuánto ha costado enviar a cada ciudad">📦 Envíos</button>
     <!-- 🧰 SALIDAS DE TALLER — qué material sale, quién lo pidió y cada cuándo.
          Va pegado a Envíos porque son de la misma familia: dinero que se va
          en cosas chicas que nadie estaba midiendo. Solo Raúl la maneja. -->
-    <button class="btn-hdr solo-editor" onclick="alTeclear('abrirSalidas')" title="Control de lo que sale del taller: quién lo pidió y cada cuándo">🧰 Salidas</button>
-    <button class="btn-hdr sat-btn" onclick="alTeclear('abrirSat')" title="Buscar la clave del SAT de una pieza">🔎 Buscador SAT</button>
-    <button class="btn-hdr burro-btn" onclick="alTeclear('abrirBurrito')" title="El menú de los mariscos… y algo más">🫏 El Burrito Feliz</button>
+    <button data-inv-barra="salidas" class="btn-hdr solo-editor" onclick="alTeclear('abrirSalidas')" title="Control de lo que sale del taller: quién lo pidió y cada cuándo">🧰 Salidas</button>
+    <button data-inv-barra="sat" class="btn-hdr sat-btn" onclick="alTeclear('abrirSat')" title="Buscar la clave del SAT de una pieza">🔎 Buscador SAT</button>
+    <button data-inv-barra="burrito" class="btn-hdr burro-btn" onclick="alTeclear('abrirBurrito')" title="El menú de los mariscos… y algo más">🫏 El Burrito Feliz</button>
     <!-- ENGRANE DERECHO — SOLO EN EL CELULAR. Fotos, Registrar Camión y
          Compra de Mercancía. Al vendedor en Solo Ver le sale nada más Fotos:
          las otras dos llevan "solo-editor", igual que los botones originales. -->
@@ -909,18 +906,19 @@ html[data-inv-tema] #view-buscar h2,html[data-inv-tema] #view-camiones h3,html[d
   <!-- Las dos cajitas que se abren. Viven aquí adentro para poder colgarse
        del encabezado; en pantalla grande nunca se muestran. -->
   <div class="eng-panel izq" id="eng-panel-izq">
-    <button onclick="engCerrar(); alTeclear('semAbrirRaul')">🚦 ¿Ya cayó?</button>
-    <button onclick="engCerrar(); alTeclear('abrirEnvios')">📦 Envíos</button>
-    <button onclick="engCerrar(); alTeclear('abrirSat')">🔎 Buscador SAT</button>
-    <button onclick="engCerrar(); alTeclear('abrirBurrito')">🫏 El Burrito Feliz</button>
-    <button onclick="engCerrar(); document.getElementById('btn-inv-tema').click()">✏️ Colores y accesos</button>
-    <button onclick="engCerrar(); alTeclear('pizAbrir')">📋 Pendientes</button>
-<button class="solo-editor" onclick="engCerrar(); alTeclear('abrirSalidas')">🧰 Salidas de taller</button>
-<button id="eng-dormidas" onclick="engCerrar(); verDormidas()">🐌 Dormidas</button>
-    <button onclick="engCerrar(); renderCamiones(); openModal('modal-ultimos')">📋 Últimos registros</button>
-    <button class="solo-editor" onclick="engCerrar(); renderHistorialAcciones(); openModal('modal-historial')">🕐 Historial de acciones</button>
-    <button class="solo-editor" onclick="engCerrar(); deshacerUltima()">↩︎ Deshacer lo último</button>
-    <button type="button" onclick="engCerrar(); document.getElementById('dialogo-catalogo').showModal()" aria-haspopup="dialog">📖 Catálogo para clientes</button>
+    <button type="button" data-inv-ordenar-barra hidden>⇅ Ordenar accesos</button>
+    <button type="button" data-inv-menu="pagos" hidden>Seguimiento de pagos</button>
+    <button data-inv-menu="envios" onclick="engCerrar(); alTeclear('abrirEnvios')">📦 Envíos</button>
+    <button data-inv-menu="sat" onclick="engCerrar(); alTeclear('abrirSat')">🔎 Buscador SAT</button>
+    <button data-inv-menu="burrito" onclick="engCerrar(); alTeclear('abrirBurrito')">🫏 El Burrito Feliz</button>
+    <button data-inv-menu="colores" onclick="engCerrar(); document.getElementById('btn-inv-tema').click()">✏️ Colores y accesos</button>
+    <button data-inv-menu="pendientes" onclick="engCerrar(); alTeclear('pizAbrir')">📋 Pendientes</button>
+<button data-inv-menu="salidas" class="solo-editor" onclick="engCerrar(); alTeclear('abrirSalidas')">🧰 Salidas de taller</button>
+<button data-inv-menu="dormidas" id="eng-dormidas" onclick="engCerrar(); verDormidas()">🐌 Dormidas</button>
+    <button data-inv-menu="ultimos" onclick="engCerrar(); renderCamiones(); openModal('modal-ultimos')">📋 Últimos registros</button>
+    <button data-inv-menu="historial" class="solo-editor" onclick="engCerrar(); renderHistorialAcciones(); openModal('modal-historial')">🕐 Historial de acciones</button>
+    <button data-inv-menu="deshacer" class="solo-editor" onclick="engCerrar(); deshacerUltima()">↩︎ Deshacer lo último</button>
+    <button data-inv-menu="catalogo" type="button" onclick="engCerrar(); document.getElementById('dialogo-catalogo').showModal()" aria-haspopup="dialog">📖 Catálogo para clientes</button>
   </div>
   <div class="eng-panel der" id="eng-panel-der">
     <button onclick="engCerrar(); verPiezasConFotos()">📷 Fotos<span id="btn-fotos-count-eng"></span></button>
