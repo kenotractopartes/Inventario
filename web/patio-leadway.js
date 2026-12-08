@@ -2,7 +2,6 @@
 (() => {
   'use strict';
   const base = 'https://fotonas.tractopartes.com/catalogo.html';
-  const ruta = location.pathname.replace(/\/$/, '');
   const familias = {
     'arboles-de-levas':'arboles', 'cabezas-de-motor':'cabezas',
     'campanas-de-motor':'campanas', 'cigeales':'ciguenales',
@@ -13,18 +12,22 @@
     mancuernas:'mancuernas', motores:'motores', puertas:'puertas',
     radiadores:'radiadores', transmisiones:'transmisiones'
   };
-  const chasis = ruta === '/detalle-producto/product/chasis';
-  const coleccion = ruta.match(/^\/productos\/collections\/([^/]+)$/);
-  if (!chasis && !coleccion && ruta !== '/productos') return;
-  const familia = chasis ? 'chasis' : (coleccion && familias[coleccion[1]]) || '';
-  const destino = base + (familia ? '#' + familia : '');
   function insertar() {
-    if (document.getElementById('tma-existencias-patio')) return true;
+    const ruta = location.pathname.replace(/\/$/, '');
+    const anterior = document.getElementById('tma-existencias-patio');
+    if (anterior?.dataset.ruta === ruta) return;
+    anterior?.remove();
+    const chasis = ruta === '/detalle-producto/product/chasis';
+    const coleccion = ruta.match(/^\/productos\/collections\/([^/]+)$/);
+    if (!chasis && !coleccion && ruta !== '/productos') return;
+    const familia = chasis ? 'chasis' : (coleccion && familias[coleccion[1]]) || '';
+    const destino = base + (familia ? '#' + familia : '');
     const ancla = chasis ? document.querySelector('a[href="' + destino + '"]') :
       document.querySelector('.c-store-product-list, .product-list-container');
     if (!ancla) return false;
     const bloque = document.createElement('details');
     bloque.id = 'tma-existencias-patio';
+    bloque.dataset.ruta = ruta;
     bloque.style.cssText = 'margin:16px auto;padding:12px 16px;border:1px solid #cad4d8;border-radius:6px;background:white;color:#17323d;max-width:1200px;text-align:left;';
     const titulo = document.createElement('summary');
     titulo.textContent = chasis ? 'Chasis disponibles hoy en patio' : 'Ver existencias de patio y cotizar por WhatsApp';
@@ -54,9 +57,13 @@
     }
     return true;
   }
-  if (!insertar()) {
-    const observador = new MutationObserver(() => { if (insertar()) observador.disconnect(); });
-    observador.observe(document.documentElement, {childList:true, subtree:true});
-    setTimeout(() => observador.disconnect(), 20000);
-  }
+  let pendiente = false;
+  const actualizar = () => {
+    if (pendiente) return;
+    pendiente = true;
+    requestAnimationFrame(() => { pendiente = false; insertar(); });
+  };
+  insertar();
+  new MutationObserver(actualizar).observe(document.body, {childList:true, subtree:true});
+  window.addEventListener('popstate', actualizar);
 })();

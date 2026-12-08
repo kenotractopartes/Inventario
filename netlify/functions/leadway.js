@@ -212,8 +212,14 @@ exports.handler = async (event) => {
       case 'agotarUnidad': {
         const patio = require('../lib/patio');
         const unidad = patio.unidades.find(u => u.pieza === peticion.piezaId);
-        if (!unidad) return respuesta(200, {ok:true, identificada:false}, origen);
         const stock = await patio.corte();
+        if (!unidad) {
+          if (!/^tpm-[a-z0-9-]{1,140}$/.test(peticion.slug || '')) return respuesta(200,{ok:true,pendiente:true},origen);
+          const opciones = (await patio.heredadas(leadway, locationId)).filter(p=>p.slug===peticion.slug);
+          if (opciones.length !== 1) return respuesta(200,{ok:true,pendiente:true},origen);
+          const estado = await patio.conciliarHeredada(leadway,locationId,stock,opciones[0],peticion.piezaId);
+          return respuesta(200,{ok:true,...estado},origen);
+        }
         await patio.conciliarUnidad(leadway, locationId, stock, unidad);
         return respuesta(200,{ok:true},origen);
       }

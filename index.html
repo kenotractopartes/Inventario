@@ -3868,8 +3868,10 @@ function diagnosticoLeadway(){
 // La ficha de una unidad vendida sigue publicada para futuras consultas.
 function bajarDeLeadwayAlVender(p){
   // El conciliador programado también corre cuando Inventario está cerrado.
-  if (!p || typeof llamarLeadway !== 'function') return;
-  llamarLeadway('agotarUnidad', {piezaId:p.id}).catch(function(e){
+  if (!p || !p.enWeb || typeof llamarLeadway !== 'function') return;
+  llamarLeadway('agotarUnidad', {piezaId:p.id,slug:_handleDe(p)}).then(function(r){
+    if(r.pendiente) toast('Venta registrada. Falta identificar su variante en la tienda.', 'info');
+  }).catch(function(e){
     console.error('Existencia de la tienda pendiente:', e);
     toast('Venta registrada. Sigue pendiente confirmar la existencia en la tienda.', 'info');
   });
