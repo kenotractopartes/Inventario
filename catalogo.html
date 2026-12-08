@@ -169,6 +169,9 @@
 // Solo lectura: _catalogo_v2 contiene únicamente piezas disponibles de la nube
 // confirmada. Las fichas históricas siguen sirviendo a sus QR, pero no suman
 // existencias. No se lee inventario_patio ni se muestran precios.
+var origenTienda = document.referrer ? new URL(document.referrer).origin : '';
+var familiaTienda = window.parent !== window && ['https://tractopartes.com','https://www.tractopartes.com'].includes(origenTienda)
+  ? new URLSearchParams(location.search).get('familiaTienda') : null;
 var TEL = '528121529279';   // 81 2152 9279
 
 // ══════════════════════════════════════════════════════════════════════
@@ -354,6 +357,14 @@ function pintar(){
     wa('Hola, vi su catálogo de piezas y quiero preguntarles por una refacción.');
 
   if(!listo.piezas || !listo.media || !listo.fichas || !listo.revision || !conexion || !stockActual || stockActual.revision!==revisionInventario){ fallo(); return; }
+  if(familiaTienda){
+    var deFamilia=Object.entries(PZ).filter(([,f])=>f.familia===familiaTienda).map(([id,f])=>({...f,_id:id}));
+    enviarCategoria({tarjetas:agruparPiezas(deFamilia, false).map(g=>{
+      var {nombre,sub,foto,n,precio,clave,mensaje}=tarjetaPublica(g);
+      return {nombre,sub,foto,n,precio,clave,mensaje};
+    })});
+    return;
+  }
   if(idsAbiertos.some(id=>!PZ[id])) cerrarGaleria();
   var consulta=document.getElementById('buscar-pieza').value.trim();
   if(consulta){ pintarBusqueda(app,consulta); return; }
@@ -422,7 +433,7 @@ function precioPublicoDePatio(f){
      ficha.familia !== f.familia || ficha.titulo !== f.titulo) return 0;
   return Number.isFinite(ficha.precioWeb) && ficha.precioWeb > 0 ? ficha.precioWeb : 0;
 }
-function tarjetasPiezas(piezas,porRelevancia){
+function agruparPiezas(piezas,porRelevancia){
   var familiasPorId=Object.create(null);
   FAMILIAS.forEach(function(x){familiasPorId[x.id]=x;});
   // Agrupadas por modelo: 165 inyectores casi iguales no le sirven a nadie.
@@ -456,46 +467,53 @@ function tarjetasPiezas(piezas,porRelevancia){
     if(fa !== fb) return fa - fb;                       // primero las que tienen foto
     return a.localeCompare(b, 'es');
   });
-  if(!llaves.length)return '';
-
-  return '<div class="tarjetas">'
-    + llaves.map(function(k){
-        var g = grupos[k], f = g.f, fam=familiasPorId[f.familia], fotos;
-        // ⚠️ Para el cuadrito se usa la MINIATURA (~32 KB) si ya existe. Las
-        //    fotos subidas antes del 16 ago 2026 no la tienen: esas caen a la
-        //    de 1600 px, que pesa 12 veces más pero se ve igual de bien.
-        var ids=[f._id].concat(g.ids.filter(id=>id!==f._id));
-        var medios=recursosGaleria(ids).map(r=>r.medio);
-        fotos=medios.filter(m=>m.t!=='video');
-        var foto=fotos[0] ? (fotos[0].mini || fotos[0].web || fotos[0].hd) : '';
-        var videos=medios.length-fotos.length;
-        var atributoGrupo=esc(JSON.stringify(ids));
-        var resumen=[fotos.length && (fotos.length+(fotos.length===1?' foto':' fotos')),videos && (videos+(videos===1?' video':' videos'))].filter(Boolean).join(' · ');
-        var modelo = modeloDe(f);
-        var nombre = nombreParaCliente(f, fam);
-        // El renglón de abajo solo si dice algo que el título no traiga ya.
-        var sub = (modelo && plano(nombre).indexOf(plano(modelo)) < 0) ? modelo : '';
-        var msg = !medios.length
-              ? 'Hola, me interesa: ' + nombre + (modelo ? ' — ' + modelo : '')
-                + '. En la página no tiene foto, ¿me pueden mandar una?'
-              : 'Hola, me interesa: ' + nombre + (modelo ? ' — ' + modelo : '') + '. ¿Me pueden cotizar esta pieza?';
+  return llaves.map(k=>grupos[k]);
+}
+function tarjetaPublica(g){
+  var f=g.f, fam=FAMILIAS.find(x=>x.id===f.familia);
+  var ids=[f._id].concat(g.ids.filter(id=>id!==f._id));
+  var medios=recursosGaleria(ids).map(r=>r.medio);
+  var fotos=medios.filter(m=>m.t!=='video');
+  var m=fotos[0] || {};
+  var nombre=nombreParaCliente(f,fam), modelo=modeloDe(f);
+  var sub=(modelo && plano(nombre).indexOf(plano(modelo))<0) ? modelo : '';
+  var mensaje='Hola, me interesa: '+nombre+(modelo?' — '+modelo:'')+
+    (medios.length ? '. ¿Me pueden cotizar esta pieza?' : '. ¿Me pueden cotizar y mandar una foto?');
+  return {nombre,sub,foto:m.mini||m.web||m.hd||'',fotos:fotos.length,videos:medios.length-fotos.length,
+    ids,n:g.n,precio:precioPublicoDePatio(f),clave:[fam.id,f.modelKey,nombre,sub].join('|'),mensaje};
+}
+var ultimaCategoria='';
+function enviarCategoria(datos){
+  var firma=JSON.stringify(datos);
+  if(firma===ultimaCategoria) return;
+  ultimaCategoria=firma;
+  window.parent.postMessage({tipo:'tma-categoria-patio-v1',familia:familiaTienda,...datos},origenTienda);
+}
+function tarjetasPiezas(piezas,porRelevancia){
+  var grupos=agruparPiezas(piezas,porRelevancia);
+  if(!grupos.length)return '';
+  return '<div class="tarjetas">'+grupos.map(function(g){
+    var {nombre,sub,foto,fotos,videos,ids,precio,clave,mensaje}=tarjetaPublica(g);
+    var fam=g.f.familia;
+    var atributoGrupo=esc(JSON.stringify(ids));
+    var resumen=[fotos && (fotos+(fotos===1?' foto':' fotos')),videos && (videos+(videos===1?' video':' videos'))].filter(Boolean).join(' · ');
         return '<div class="pz">'
-          + (medios.length
+          + (resumen
               ? '<button type="button" class="foto" data-galeria="'+atributoGrupo+'" aria-label="Ver galería de '+esc(nombre)+'">'
                 + (foto?'<img loading="lazy" src="'+esc(foto)+'" alt="">':'▶ Ver video')
                 + '<span class="mas">'+resumen+'</span></button>'
               : '<div class="sinfoto"><div class="ic">📷</div>'
                 + '<div class="tx">Todavía no le tomamos foto<br>— pero sí la tenemos</div></div>')
           + '<div class="cuerpo">'
-            + '<div class="t">' + (medios.length?'<button class="abrir-pieza" data-galeria="'+atributoGrupo+'">'+esc(nombre)+'</button>':esc(nombre)) + '</div>'
+            + '<div class="t">' + (resumen?'<button class="abrir-pieza" data-galeria="'+atributoGrupo+'">'+esc(nombre)+'</button>':esc(nombre)) + '</div>'
             + (sub ? '<div class="m">' + esc(sub) + '</div>' : '')
-            + (precioPublicoDePatio(f) ? '<div class="m">'+esc(precioPublicoDePatio(f).toLocaleString('es-MX',{style:'currency',currency:'MXN'}))+' MXN</div>' : '')
+            + (precio ? '<div class="m">'+esc(precio.toLocaleString('es-MX',{style:'currency',currency:'MXN'}))+' MXN</div>' : '')
             + '<div><span class="cant">'+g.n+(g.n===1?' disponible en patio':' disponibles en patio')+'</span></div>'
             + '<a class="wa" target="_blank" rel="noopener"'
-              + ' data-ev="' + (medios.length ? 'me_interesa' : 'pedir_foto') + '"'
-              + ' data-cotizacion-nombre="' + esc(sub ? nombre + ' · ' + sub : nombre) + '" data-cotizacion-clave="' + esc([fam.id,f.modelKey,nombre,sub].join('|')) + '"'
-              + ' data-fam="' + esc(fam.id) + '" data-pieza="' + esc(nombre) + '" href="'
-              + wa(msg) + '">' + 'Cotizar por WhatsApp' + '</a>'
+              + ' data-ev="' + (resumen ? 'me_interesa' : 'pedir_foto') + '"'
+              + ' data-cotizacion-nombre="' + esc(sub ? nombre + ' · ' + sub : nombre) + '" data-cotizacion-clave="' + esc(clave) + '"'
+              + ' data-fam="' + esc(fam) + '" data-pieza="' + esc(nombre) + '" href="'
+              + wa(mensaje) + '">' + 'Cotizar por WhatsApp' + '</a>'
           + '</div></div>';
       }).join('')
     + '</div>';
@@ -550,7 +568,7 @@ document.addEventListener('click', function(e){
 window.addEventListener('hashchange', function(){ pintar(); window.scrollTo(0, 0); });
 
 // ── Arranque ──────────────────────────────────────────────────────────
-arrancarMedicion();
+if(!familiaTienda) arrancarMedicion();
 
 // ── Datos ─────────────────────────────────────────────────────────────
 firebase.initializeApp({
@@ -559,6 +577,7 @@ firebase.initializeApp({
   projectId: 'inventario-julio-26'
 });
 function fallo(){
+  if(familiaTienda){ enviarCategoria({tarjetas:null}); return; }
   document.getElementById('app').innerHTML =
     '<div class="vacio-caja"><p>Estamos comprobando la disponibilidad actual.<br>'
     + 'Escríbenos y con gusto te decimos qué tenemos.</p>'
