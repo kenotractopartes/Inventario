@@ -1,4 +1,4 @@
-// Un clic de pieza se atribuye a la propiedad de la tienda, también dentro del catálogo.
+// El marco atribuye el clic a la tienda. A pantalla completa se usa la medición del catálogo.
 (() => {
   'use strict';
   const tienda = 'https://tractopartes.com';
@@ -8,19 +8,13 @@
   const enPatio = location.origin === patio && location.pathname === '/catalogo.html';
   if ((!enTienda && !enPatio) || window.tmaCotizacionesActivo) return;
   window.tmaCotizacionesActivo = true;
-  const medicion = 'G-3EKQXBEP8S';
+  // Cada sitio usa el destino de Analytics que ya tiene configurado.
+  const medicion = enPatio ? 'G-57V1DFFQG8' : 'G-3EKQXBEP8S';
   const mensaje = 'tma-cotizar-pieza-v1';
-  let destinoPreparado = false;
 
   function registrar(nombre, url) {
     window.dataLayer = window.dataLayer || [];
     function tag() { window.dataLayer.push(arguments); }
-    // El catálogo independiente tiene su propia propiedad. Sólo se añade el
-    // destino de tienda si el cliente llegó desde ella. No genera otra visita.
-    if (enPatio && !destinoPreparado) {
-      tag('config', medicion, {send_page_view:false, allow_google_signals:false, allow_ad_personalization_signals:false});
-      destinoPreparado = true;
-    }
     tag('event', 'cotizar_pieza', {send_to:medicion, page_title:nombre, page_location:url, transport_type:'beacon'});
   }
 
@@ -48,6 +42,7 @@
     const a = e.target.closest?.('a[href]');
     if (!a || !['wa.me','api.whatsapp.com','web.whatsapp.com','wa.link'].includes(a.hostname)) return;
     if (enTienda) {
+      if (!a.hasAttribute('data-tma-cotizar')) return;
       const ficha = a.closest('.c-product-details');
       const nombre = ficha?.querySelector('.hl-product-detail-product-name')?.textContent.trim();
       if (nombre && location.pathname.startsWith('/detalle-producto/product/')) {
