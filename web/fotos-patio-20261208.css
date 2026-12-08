@@ -1,0 +1,32 @@
+/* El color ilustra la marca cuando no hay fotografía. Las fotos reales se conservan. */
+:where(.tma-imagen,.foto):has(> img[src*="#tma-ref-"]),
+.tma-imagen:has(> img[src$="#tma-modelo"]) {
+  position: relative;
+  background: #fff;
+}
+
+.tma-categoria .tma-imagen > img[src*="#tma-ref-"],
+.pz .foto > img[src*="#tma-ref-"] {
+  object-fit: contain;
+  filter: var(--tma-color, grayscale(1));
+}
+
+:where(.tma-imagen,.foto) > img[src$="#tma-ref-verde"] {
+  --tma-color: grayscale(1) sepia(1) saturate(1.45) hue-rotate(53deg) brightness(1.12);
+}
+:where(.tma-imagen,.foto) > img[src$="#tma-ref-amarillo"] {
+  --tma-color: grayscale(1) sepia(1) saturate(3) hue-rotate(4deg) brightness(1.08);
+}
+:where(.tma-imagen,.foto) > img[src$="#tma-ref-rojo"] {
+  --tma-color: grayscale(1) sepia(1) saturate(2.1) hue-rotate(311deg) brightness(1.1);
+}
+:where(.tma-imagen,.foto) > img[src$="#tma-ref-azul"] {
+  --tma-color: grayscale(1) sepia(1) saturate(2.1) hue-rotate(166deg) brightness(1.15);
+}
+:where(.tma-imagen,.foto) > img[src$="#tma-ref-naranja"] {
+  --tma-color: grayscale(1) sepia(1) saturate(3.2) hue-rotate(344deg) brightness(1.13);
+}
+
+.pz .foto.tma-foto-estatica {
+  cursor: default;
+}
