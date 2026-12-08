@@ -82,11 +82,6 @@
   footer b { color:#fff; }
 
   /* Piezas que sí tenemos pero de las que todavía no hay foto */
-  .pz .sinfoto { aspect-ratio:4/3; background:var(--azul-claro); display:flex; flex-direction:column;
-                 align-items:center; justify-content:center; text-align:center; gap:5px;
-                 color:var(--azul); padding:10px; }
-  .pz .sinfoto .ic { font-size:26px; opacity:.55; }
-  .pz .sinfoto .tx { font-size:11.5px; font-weight:700; line-height:1.35; }
 
   #galeria {box-sizing:border-box;width:min(720px,96vw);max-height:94dvh;overflow:auto;border:0;border-radius:14px;background:#171421;color:white;padding:16px}
   #galeria::backdrop {background:#14111cdb}
@@ -158,6 +153,8 @@
 </dialog>
 
 <script defer src="web/cotizaciones.js?v=20261207"></script>
+<link rel="stylesheet" href="web/fotos-patio.css?v=0812">
+<script src="web/fotos-patio.js?v=0812"></script>
 <script src="catalogo-stock.js?v=20261019-1"></script>
 <script src="catalogo-busqueda.js?v=20261019-1"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -294,34 +291,43 @@ function plano(x){ return String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''
 // que ocultaban una pieza real aunque ya estuviera disponible nuevamente.
 function seEnseña(f){ return !!f && !!f.familia; }
 
+function fichaDe(f){
+  var ficha=FICHAS[f._id];
+  return ficha && (!ficha.familia || ficha.familia===f.familia)
+    && (!ficha.titulo || ficha.titulo===f.titulo) ? ficha : null;
+}
 function mediosDe(f){
   function validos(lista){
     return (Array.isArray(lista)?lista:[]).filter(m=>m && (m.t==='video' ? (m.url || m.web) : (m.mini || m.web || m.hd)));
   }
-  var propios=validos(FICHAS[f._id]?.media);
+  var propios=validos(fichaDe(f)?.media);
   return propios.length ? propios : validos(MEDIA[f.modelKey]?.media);
 }
 function fotosDe(f){ return mediosDe(f).filter(m=>m.t!=='video'); }
 function prioridadGaleria(f){
   var medios=mediosDe(f);
-  return (medios.some(m=>m.t!=='video')?4:0)+(medios.some(m=>m.t==='video')?2:0)+(modeloDe(f)?1:0);
+  return (fichaDe(f)?.media?.some(FotosPatio.foto)?8:0)+(medios.some(FotosPatio.foto)?4:0)
+    +(medios.some(m=>m.t==='video')?2:0)+(modeloDe(f)?1:0);
 }
 function recursosGaleria(ids){
   var vistos=new Set(), recursos=[];
-  function agregar(lista,origen){
+  function agregar(lista,origen,modelo=false){
     if(!Array.isArray(lista))return;
     for(const m of lista){
       if(!m)continue;
-      var url=m.t==='video'?(m.url||m.web):(m.hd||m.web||m.mini);
+      var url=m.t==='video'?FotosPatio.segura(m.url||m.web):FotosPatio.foto(m);
       if(!url || vistos.has(url))continue;
-      vistos.add(url);recursos.push({medio:m,origen:origen});
+      vistos.add(url);recursos.push({medio:m,origen:origen,modelo:modelo});
     }
   }
   ids.forEach(function(id,i){
     var f=PZ[id];
     if(!f)return;
-    agregar(FICHAS[id]?.media,ids.length>1?'Ejemplar '+(i+1):'');
-    agregar(MEDIA[f.modelKey]?.media,'Del modelo');
+    agregar(fichaDe({...f,_id:id})?.media,ids.length>1?'Ejemplar '+(i+1):'');
+  });
+  ids.forEach(function(id){
+    var f=PZ[id];
+    if(f?.modelKey) agregar(MEDIA[f.modelKey]?.media,'Del modelo',true);
   });
   return recursos;
 }
@@ -456,10 +462,7 @@ function agruparPiezas(piezas,porRelevancia){
     grupos[k].n++;
   });
 
-  // ⚠️ Las piezas SIN foto TAMBIÉN salen — decisión de Keno: "aunque los
-  //    productos no tengan fotos ponlos ahí, menciona que como quiera sí lo
-  //    tenemos". Se marcan claro y se mandan al final, para que lo que sí
-  //    tiene foto vaya primero.
+  // Prioriza las tarjetas con foto y conserva el orden por nombre.
   var llaves = Object.keys(grupos).sort(function(a, b){
     var ga = grupos[a], gb = grupos[b];
     if(porRelevancia && ga.puntos!==gb.puntos)return gb.puntos-ga.puntos;
@@ -472,14 +475,17 @@ function agruparPiezas(piezas,porRelevancia){
 function tarjetaPublica(g){
   var f=g.f, fam=FAMILIAS.find(x=>x.id===f.familia);
   var ids=[f._id].concat(g.ids.filter(id=>id!==f._id));
-  var medios=recursosGaleria(ids).map(r=>r.medio);
-  var fotos=medios.filter(m=>m.t!=='video');
-  var m=fotos[0] || {};
+  var medios=recursosGaleria(ids);
+  var fotos=medios.filter(r=>FotosPatio.foto(r.medio));
+  var primera=fotos[0];
+  var alternativa=FotosPatio.referencia(f.familia,f.marca,f.motor,f.titulo);
+  var foto=primera ? FotosPatio.foto(primera.medio) : alternativa;
+  if(primera?.modelo) foto=foto.split('#')[0]+'#tma-modelo';
   var nombre=nombreParaCliente(f,fam), modelo=modeloDe(f);
   var sub=(modelo && plano(nombre).indexOf(plano(modelo))<0) ? modelo : '';
   var mensaje='Hola, me interesa: '+nombre+(modelo?' — '+modelo:'')+
-    (medios.length ? '. ¿Me pueden cotizar esta pieza?' : '. ¿Me pueden cotizar y mandar una foto?');
-  return {nombre,sub,foto:m.mini||m.web||m.hd||'',fotos:fotos.length,videos:medios.length-fotos.length,
+    (primera && !primera.modelo ? '. ¿Me pueden cotizar esta pieza?' : '. ¿Me pueden cotizar y mandar una foto?');
+  return {nombre,sub,foto,alternativa,fotos:fotos.length,videos:medios.length-fotos.length,
     ids,n:g.n,precio:precioPublicoDePatio(f),clave:[fam.id,f.modelKey,nombre,sub].join('|'),mensaje};
 }
 var ultimaCategoria='';
@@ -493,17 +499,16 @@ function tarjetasPiezas(piezas,porRelevancia){
   var grupos=agruparPiezas(piezas,porRelevancia);
   if(!grupos.length)return '';
   return '<div class="tarjetas">'+grupos.map(function(g){
-    var {nombre,sub,foto,fotos,videos,ids,precio,clave,mensaje}=tarjetaPublica(g);
+    var {nombre,sub,foto,alternativa,fotos,videos,ids,precio,clave,mensaje}=tarjetaPublica(g);
     var fam=g.f.familia;
     var atributoGrupo=esc(JSON.stringify(ids));
     var resumen=[fotos && (fotos+(fotos===1?' foto':' fotos')),videos && (videos+(videos===1?' video':' videos'))].filter(Boolean).join(' · ');
-        return '<div class="pz">'
+    var img='<img loading="lazy" src="'+esc(foto)+'" data-tma-foto-alternativa="'+esc(alternativa)+'" alt="">';
+    return '<div class="pz">'
           + (resumen
               ? '<button type="button" class="foto" data-galeria="'+atributoGrupo+'" aria-label="Ver galería de '+esc(nombre)+'">'
-                + (foto?'<img loading="lazy" src="'+esc(foto)+'" alt="">':'▶ Ver video')
-                + '<span class="mas">'+resumen+'</span></button>'
-              : '<div class="sinfoto"><div class="ic">📷</div>'
-                + '<div class="tx">Todavía no le tomamos foto<br>— pero sí la tenemos</div></div>')
+                + img + '<span class="mas">'+resumen+'</span></button>'
+              : '<div class="foto tma-foto-estatica">'+img+'</div>')
           + '<div class="cuerpo">'
             + '<div class="t">' + (resumen?'<button class="abrir-pieza" data-galeria="'+atributoGrupo+'">'+esc(nombre)+'</button>':esc(nombre)) + '</div>'
             + (sub ? '<div class="m">' + esc(sub) + '</div>' : '')

@@ -31,12 +31,17 @@ function io(data,actual=null){let cloud=structuredClone(data),dest=structuredClo
  // Actual public rendering/listeners in a VM. No Firebase, analytics or real data.
  const html=fs.readFileSync(require('path').join(__dirname,'../catalogo.html'),'utf8'), listeners={}, errs={};
  const els={app:{innerHTML:''},'wa-general':{},'buscar-pieza':{value:'',addEventListener(){}},galeria:{open:false,addEventListener(){}},'galeria-visor':{replaceChildren(){}}};
- const c={console,gtag(){},CatalogoStock:S,CatalogoBusqueda:require('../catalogo-busqueda.js'),location:{hash:''},window:{addEventListener(){},scrollTo(){}},document:{getElementById:id=>els[id],head:{appendChild(){}},createElement:()=>({}),addEventListener(){}},clearTimeout(){},setTimeout(){},firebase:{initializeApp(){},database:()=>({ref:path=>({off(){delete listeners[path];},on:(ev,fn,err)=>{listeners[path]=fn;errs[path]=err;}})})}};
+ const FotosPatio=vm.runInNewContext(fs.readFileSync(require.resolve('../web/fotos-patio.js'),'utf8')+';FotosPatio',{URL});
+ const c={console,FotosPatio,gtag(){},CatalogoStock:S,CatalogoBusqueda:require('../catalogo-busqueda.js'),location:{hash:''},window:{addEventListener(){},scrollTo(){}},document:{getElementById:id=>els[id],head:{appendChild(){}},createElement:()=>({}),addEventListener(){}},clearTimeout(){},setTimeout(){},firebase:{initializeApp(){},database:()=>({ref:path=>({off(){delete listeners[path];},on:(ev,fn,err)=>{listeners[path]=fn;errs[path]=err;}})})}};
  vm.createContext(c);for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g))if(m[1].trim())vm.runInContext(m[1],c);
  c.FICHAS={a:{media:[{t:'image',web:'https://example.test/propia.jpg'}]}};
  c.MEDIA={modelo:{media:[{t:'image',web:'https://example.test/modelo.jpg'}]}};
  assert.equal(c.fotosDe({_id:'a',modelKey:'modelo'})[0].web,'https://example.test/propia.jpg');
  assert.equal(c.fotosDe({_id:'sin-foto',modelKey:'modelo'})[0].web,'https://example.test/modelo.jpg');
+ assert.match(FotosPatio.referencia('motores','Detroit Serie 60'),/#tma-ref-verde$/);
+ assert.match(FotosPatio.referencia('motores','Caterpillar C15'),/#tma-ref-amarillo$/);
+ assert.match(FotosPatio.referencia('motores','Cummins ISX15'),/#tma-ref-rojo$/);
+ assert.match(FotosPatio.referencia('otros','Modelo sin marca'),/#tma-ref-gris$/);
  n++;console.log('OK foto individual tiene prioridad y modelo sirve de respaldo');
  const foto={t:'foto',hd:'https://example.test/foto.jpg'}, video={t:'video',url:'https://example.test/video.mp4'};
  c.FICHAS.a.media=[foto,video];assert.deepEqual(Array.from(c.mediosDe({_id:'a',modelKey:'modelo'})),[foto,video]);
