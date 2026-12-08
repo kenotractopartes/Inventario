@@ -157,6 +157,7 @@
   <div class="galeria-nav"><button id="galeria-ant" onclick="mostrarMedio(posicion-1)">Anterior</button><span id="galeria-cuenta" role="status"></span><button id="galeria-sig" onclick="mostrarMedio(posicion+1)">Siguiente</button></div>
 </dialog>
 
+<script defer src="web/cotizaciones.js?v=20261207"></script>
 <script src="catalogo-stock.js?v=20261019-1"></script>
 <script src="catalogo-busqueda.js?v=20261019-1"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -492,6 +493,7 @@ function tarjetasPiezas(piezas,porRelevancia){
             + '<div><span class="cant">'+g.n+(g.n===1?' disponible en patio':' disponibles en patio')+'</span></div>'
             + '<a class="wa" target="_blank" rel="noopener"'
               + ' data-ev="' + (medios.length ? 'me_interesa' : 'pedir_foto') + '"'
+              + ' data-cotizacion-nombre="' + esc(sub ? nombre + ' · ' + sub : nombre) + '" data-cotizacion-clave="' + esc([fam.id,f.modelKey,nombre,sub].join('|')) + '"'
               + ' data-fam="' + esc(fam.id) + '" data-pieza="' + esc(nombre) + '" href="'
               + wa(msg) + '">' + 'Cotizar por WhatsApp' + '</a>'
           + '</div></div>';
