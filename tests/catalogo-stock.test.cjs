@@ -32,7 +32,7 @@ function io(data,actual=null){let cloud=structuredClone(data),dest=structuredClo
  const html=fs.readFileSync(require('path').join(__dirname,'../catalogo.html'),'utf8'), listeners={}, errs={};
  const els={app:{innerHTML:''},'wa-general':{},'buscar-pieza':{value:'',addEventListener(){}},galeria:{open:false,addEventListener(){}},'galeria-visor':{replaceChildren(){}}};
  const FotosPatio=vm.runInNewContext(fs.readFileSync(require.resolve('../web/fotos-patio.js'),'utf8')+';FotosPatio',{URL});
- const c={console,FotosPatio,gtag(){},CatalogoStock:S,CatalogoBusqueda:require('../catalogo-busqueda.js'),location:{hash:''},window:{addEventListener(){},scrollTo(){}},document:{getElementById:id=>els[id],head:{appendChild(){}},createElement:()=>({}),addEventListener(){}},clearTimeout(){},setTimeout(){},firebase:{initializeApp(){},database:()=>({ref:path=>({off(){delete listeners[path];},on:(ev,fn,err)=>{listeners[path]=fn;errs[path]=err;}})})}};
+ const c={console,FotosPatio,URLSearchParams,gtag(){},CatalogoStock:S,CatalogoBusqueda:require('../catalogo-busqueda.js'),location:{hash:''},window:{addEventListener(){},scrollTo(){}},document:{getElementById:id=>els[id],head:{appendChild(){}},createElement:()=>({}),addEventListener(){}},clearTimeout(){},setTimeout(){},firebase:{initializeApp(){},database:()=>({ref:path=>({off(){delete listeners[path];},on:(ev,fn,err)=>{listeners[path]=fn;errs[path]=err;}})})}};
  vm.createContext(c);for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g))if(m[1].trim())vm.runInContext(m[1],c);
  c.FICHAS={a:{media:[{t:'image',web:'https://example.test/propia.jpg'}]}};
  c.MEDIA={modelo:{media:[{t:'image',web:'https://example.test/modelo.jpg'}]}};
@@ -63,6 +63,34 @@ function io(data,actual=null){let cloud=structuredClone(data),dest=structuredClo
  emit('catalogo_disponible',S.construir(inv([],101)));assert(els.app.innerHTML.includes('no tenemos piezas disponibles'));n++;
  emit('catalogo_disponible',{version:2,total:100,revision:102,piezas:{}});assert(els.app.innerHTML.includes('comprobando la disponibilidad'));c.pintar();assert(els.app.innerHTML.includes('comprobando la disponibilidad'));n++;
  emit('.info/connected',false);assert(els.app.innerHTML.includes('comprobando la disponibilidad'));n++;
+ // Cabinas are quoted individually even when the stock title used to be identical.
+ const cab=(id)=>({id,familia:'cabinas',extras:{}});
+ emit('.info/connected',true);emit('inventario_patio/_ts',102);
+ const cabinas=S.construir(inv([cab('int'),cab('pete')],102));
+ emit('catalogo_disponible',{...cabinas,detalles:{revision:102,porPieza:{
+  int:{marca:'International',modelo:'ProStar',anio:'2010',configuracion:'Day Cab'},
+  pete:{marca:'Peterbilt',anio:'2012'}
+ }}});
+ c.location.hash='#cabinas';c.pintar();
+ assert.match(els.app.innerHTML,/Cabina International ProStar 2010/);
+ assert.match(els.app.innerHTML,/Cabina Peterbilt 2012/);
+ assert.match(els.app.innerHTML,/Day Cab/);
+ assert.equal((els.app.innerHTML.match(/Cotizar por WhatsApp/g)||[]).length,2);
+ assert.match(els.app.innerHTML,/pieza%3Dint%23cabinas/);
+ assert.match(els.app.innerHTML,/pieza%3Dpete%23cabinas/);
+ els['buscar-pieza'].value='ProStar 2010'; c.pintar();
+ assert.match(els.app.innerHTML,/1 pieza disponible/);
+ assert.doesNotMatch(els.app.innerHTML,/Cabina Peterbilt/);
+ els['buscar-pieza'].value=''; c.piezaSolicitada='pete'; c.pintar();
+ assert.match(els.app.innerHTML,/Cabina Peterbilt/);
+ assert.doesNotMatch(els.app.innerHTML,/Cabina International/);
+ for (const id of ['vendida','constructor','__proto__']){
+  c.piezaSolicitada=id; c.pintar();
+  assert.match(els.app.innerHTML,/ya no aparece disponible/);
+ }
+ const descripcionPrivada=c.descripcionDe({familia:'cabinas',titulo:'Cabina: 5295',_id:'pete'});
+ assert.equal(descripcionPrivada.nombre,'Cabina Peterbilt 2012');
+ n++;console.log('OK cotizaciones individuales con ficha y búsqueda por año');
  // The current inventory client reads the projection and revision; it never publishes stock.
  const index=fs.readFileSync(require('path').join(__dirname,'../index.html'),'utf8');
  const start=index.indexOf('var _catalogoConectado='),end=index.indexOf('function escucharFichasPublicas',start);

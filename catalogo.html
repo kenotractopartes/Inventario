@@ -167,8 +167,10 @@
 // confirmada. Las fichas históricas siguen sirviendo a sus QR, pero no suman
 // existencias. No se lee inventario_patio ni se muestran precios.
 var origenTienda = document.referrer ? new URL(document.referrer).origin : '';
+var consultaUrl = new URLSearchParams(location.search || '');
 var familiaTienda = window.parent !== window && ['https://tractopartes.com','https://www.tractopartes.com'].includes(origenTienda)
-  ? new URLSearchParams(location.search).get('familiaTienda') : null;
+  ? consultaUrl.get('familiaTienda') : null;
+var piezaSolicitada = consultaUrl.get('pieza');
 var TEL = '528121529279';   // 81 2152 9279
 
 // ══════════════════════════════════════════════════════════════════════
@@ -256,9 +258,6 @@ function nombreParaCliente(f, fam){
   if(f.familia === 'chasis'){
     return ['Chasis', f.marca, ficha['año']].filter(Boolean).join(' ');
   }
-  if(f.familia === 'arboles' && /^\d+$/.test(clave)){
-    return [sing, f.motor, '· referencia ' + clave, ficha.condicion].filter(Boolean).join(' ');
-  }
   if(f.familia === 'motores'){
     return [sing, clave || f.motor, ficha.hp && ficha.hp + ' HP',
       ficha.cpl && 'CPL ' + ficha.cpl].filter(Boolean).join(' ');
@@ -309,6 +308,42 @@ function prioridadGaleria(f){
   return (fichaDe(f)?.media?.some(FotosPatio.foto)?8:0)+(medios.some(FotosPatio.foto)?4:0)
     +(medios.some(m=>m.t==='video')?2:0)+(modeloDe(f)?1:0);
 }
+
+function detalleDe(f){
+  var corte=stockActual?.detalles;
+  if(corte && corte.revision===stockActual.revision) return corte.porPieza?.[f._id] || {};
+  return {};
+}
+function descripcionDe(f){
+  var fam=FAMILIAS.find(x=>x.id===f.familia);
+  var d=detalleDe(f), ficha=fichaDe(f)||{};
+  var nombre=nombreParaCliente(f,fam);
+  var piezasIdentificadas=['cabinas','cortes','chasis','cofres','puertas','complementos','radiadores'].includes(f.familia);
+  function unicos(fragmentos, contexto=''){
+    var partes=[];
+    for (const texto of fragmentos.filter(Boolean)) {
+      var base=CatalogoBusqueda.normalizar([contexto,...partes].join(' '));
+      var valor=CatalogoBusqueda.normalizar(texto);
+      if(valor && !(' '+base+' ').includes(' '+valor+' ')) partes.push(texto);
+    }
+    return partes;
+  }
+  if(piezasIdentificadas && (d.marca || d.modelo || d.anio)){
+    var clave=String(f.titulo||'').split(':').slice(1).join(':').trim();
+    var marca=d.marca || f.marca;
+    var modelo=(d.modelo || (/^\d{1,5}$/.test(clave)?'':clave)).trim();
+    if(modelo.toLowerCase().startsWith(fam.sing.toLowerCase()+' ')) modelo=modelo.slice(fam.sing.length).trim();
+    var anio=d.anio || ficha['año'];
+    var marcaSeparada=!marca || !modelo || !(' '+CatalogoBusqueda.normalizar(modelo)+' ').includes(' '+CatalogoBusqueda.normalizar(marca)+' ');
+    nombre=unicos([fam.sing,marcaSeparada && marca,modelo,anio]).join(' ');
+  }
+  var caballaje=d.hp || ficha.hp, cpl=d.cpl || ficha.cpl;
+  var spec=unicos([d.configuracion,d.tipo,d.motor || f.motor,d.marca || f.marca,d.anio,
+    caballaje && (/\bhp\b/i.test(caballaje)?caballaje:caballaje+' HP'),cpl && 'CPL '+cpl,d.terminacion && 'Terminación '+d.terminacion,
+    d.paso && 'Paso '+d.paso,d.capacidad && (/\b(?:lb|lbs|libras)\b/i.test(d.capacidad)?d.capacidad:d.capacidad+' lb'),d.marcaEje,d.suspension,d.condicion],nombre);
+  return {nombre,sub:spec.join(' · ')};
+}
+
 function recursosGaleria(ids){
   var vistos=new Set(), recursos=[];
   function agregar(lista,origen,modelo=false){
@@ -365,8 +400,8 @@ function pintar(){
   if(!listo.piezas || !listo.media || !listo.fichas || !listo.revision || !conexion || !stockActual || stockActual.revision!==revisionInventario){ fallo(); return; }
   if(familiaTienda){
     var deFamilia=Object.entries(PZ).filter(([,f])=>f.familia===familiaTienda).map(([id,f])=>({...f,_id:id}));
-    enviarCategoria({tarjetas:agruparPiezas(deFamilia, false).map(g=>{
-      var {nombre,sub,foto,n,precio,clave,mensaje}=tarjetaPublica(g);
+    enviarCategoria({tarjetas:ordenarPiezas(deFamilia, false).map(f=>{
+      var {nombre,sub,foto,n,precio,clave,mensaje}=tarjetaPublica(f);
       return {nombre,sub,foto,n,precio,clave,mensaje};
     })});
     return;
@@ -374,6 +409,13 @@ function pintar(){
   if(idsAbiertos.some(id=>!PZ[id])) cerrarGaleria();
   var consulta=document.getElementById('buscar-pieza').value.trim();
   if(consulta){ pintarBusqueda(app,consulta); return; }
+  if(piezaSolicitada){
+    var unidad=Object.hasOwn(PZ,piezaSolicitada) ? PZ[piezaSolicitada] : null;
+    var volver='<a class="busqueda-limpiar" href="catalogo.html'+(FAMILIAS.some(f=>f.id===fam)?'#'+fam:'')+'">← Ver más piezas</a>';
+    app.innerHTML=volver+(unidad ? tarjetasPiezas([{...unidad,_id:piezaSolicitada}]) :
+      '<div class="vacio-caja"><p>Esta pieza ya no aparece disponible.</p></div>');
+    return;
+  }
   if(!fam){ medirPantalla('', ''); pintarFamilias(app); return; }
   pintarFamilia(app, fam);
 }
@@ -439,55 +481,31 @@ function precioPublicoDePatio(f){
      ficha.familia !== f.familia || ficha.titulo !== f.titulo) return 0;
   return Number.isFinite(ficha.precioWeb) && ficha.precioWeb > 0 ? ficha.precioWeb : 0;
 }
-function agruparPiezas(piezas,porRelevancia){
-  var familiasPorId=Object.create(null);
-  FAMILIAS.forEach(function(x){familiasPorId[x.id]=x;});
-  // Agrupadas por modelo: 165 inyectores casi iguales no le sirven a nadie.
-  // Sale "Inyector C15 — tenemos 40" y las fotos de ese modelo.
-  // ⚠️ Se agrupa por el NOMBRE QUE VE EL CLIENTE, no por modelKey. Seis árboles
-  //    ISX870 con folios distintos (331, 333, 406, 432, 476, 629) tienen seis
-  //    modelKey distintos, y al quitarles el folio salían seis tarjetas que
-  //    decían exactamente lo mismo. Para el cliente es una sola pieza: ISX870.
-  var grupos = Object.create(null);
-  piezas.forEach(function(f){
-    var fam=familiasPorId[f.familia];
-    var k = JSON.stringify([f.familia,nombreParaCliente(f, fam),modeloDe(f),f.modelKey,precioPublicoDePatio(f)]);
-    if(!grupos[k]) grupos[k] = { f:f, ids:[], n:0, puntos:0 };
-    grupos[k].puntos=Math.max(grupos[k].puntos,f._busquedaPuntos||0);
-    // El representante manda la foto Y el renglón de abajo: se prefiere uno
-    // que tenga foto, y entre esos, uno que además traiga modelo.
-    var act = grupos[k].f;
-    if(prioridadGaleria(f)>prioridadGaleria(act)) grupos[k].f = f;
-    grupos[k].ids.push(f._id);
-    grupos[k].n++;
-  });
-
-  // Prioriza las tarjetas con foto y conserva el orden por nombre.
-  var llaves = Object.keys(grupos).sort(function(a, b){
-    var ga = grupos[a], gb = grupos[b];
-    if(porRelevancia && ga.puntos!==gb.puntos)return gb.puntos-ga.puntos;
-    var fa = fotosDe(ga.f).length ? 0 : 1, fb = fotosDe(gb.f).length ? 0 : 1;
-    if(fa !== fb) return fa - fb;                       // primero las que tienen foto
-    return a.localeCompare(b, 'es');
-  });
-  return llaves.map(k=>grupos[k]);
+function ordenarPiezas(piezas, porRelevancia) {
+  return piezas.map(f=>({f,descripcion:descripcionDe(f),prioridad:prioridadGaleria(f)}))
+    .sort((a,b)=>{
+      if (porRelevancia && a.f._busquedaPuntos!==b.f._busquedaPuntos) return b.f._busquedaPuntos-a.f._busquedaPuntos;
+      return b.prioridad-a.prioridad || a.descripcion.nombre.localeCompare(b.descripcion.nombre,'es') ||
+        a.descripcion.sub.localeCompare(b.descripcion.sub,'es') || a.f._id.localeCompare(b.f._id);
+    });
 }
-function tarjetaPublica(g){
-  var f=g.f, fam=FAMILIAS.find(x=>x.id===f.familia);
-  var ids=[f._id].concat(g.ids.filter(id=>id!==f._id));
+function tarjetaPublica({f,descripcion}){
+  var ids=[f._id];
   var medios=recursosGaleria(ids);
   var fotos=medios.filter(r=>FotosPatio.foto(r.medio));
-  var primera=fotos[0];
-  var alternativa=FotosPatio.referencia(f.familia,f.marca,f.motor,f.titulo);
+  var primera=fotos[0], detalle=detalleDe(f);
+  var alternativa=FotosPatio.referencia(f.familia,detalle.marca,f.marca,detalle.motor,f.motor,descripcion.nombre);
   var foto=primera ? FotosPatio.foto(primera.medio) : alternativa;
   if(primera?.modelo) foto=foto.split('#')[0]+'#tma-modelo';
-  var nombre=nombreParaCliente(f,fam), modelo=modeloDe(f);
-  var sub=(modelo && plano(nombre).indexOf(plano(modelo))<0) ? modelo : '';
-  var mensaje='Hola, me interesa: '+nombre+(modelo?' — '+modelo:'')+
-    (primera && !primera.modelo ? '. ¿Me pueden cotizar esta pieza?' : '. ¿Me pueden cotizar y mandar una foto?');
+  var {nombre,sub}=descripcion;
+  var link='https://fotonas.tractopartes.com/catalogo.html?pieza='+encodeURIComponent(f._id)+'#'+encodeURIComponent(f.familia);
+  var mensaje='Hola, quiero cotizar '+nombre+(sub?' · '+sub:'')+'.'
+    + (primera && !primera.modelo ? '' : ' ¿Me pueden mandar una foto de esta pieza?')
+    + '\n'+link;
   return {nombre,sub,foto,alternativa,fotos:fotos.length,videos:medios.length-fotos.length,
-    ids,n:g.n,precio:precioPublicoDePatio(f),clave:[fam.id,f.modelKey,nombre,sub].join('|'),mensaje};
+    ids,n:1,precio:precioPublicoDePatio(f),clave:f.familia+'|'+f._id,mensaje};
 }
+
 var ultimaCategoria='';
 function enviarCategoria(datos){
   var firma=JSON.stringify(datos);
@@ -496,9 +514,9 @@ function enviarCategoria(datos){
   window.parent.postMessage({tipo:'tma-categoria-patio-v1',familia:familiaTienda,...datos},origenTienda);
 }
 function tarjetasPiezas(piezas,porRelevancia){
-  var grupos=agruparPiezas(piezas,porRelevancia);
-  if(!grupos.length)return '';
-  return '<div class="tarjetas">'+grupos.map(function(g){
+  var ordenadas=ordenarPiezas(piezas,porRelevancia);
+  if(!ordenadas.length)return '';
+  return '<div class="tarjetas">'+ordenadas.map(function(g){
     var {nombre,sub,foto,alternativa,fotos,videos,ids,precio,clave,mensaje}=tarjetaPublica(g);
     var fam=g.f.familia;
     var atributoGrupo=esc(JSON.stringify(ids));
@@ -513,7 +531,7 @@ function tarjetasPiezas(piezas,porRelevancia){
             + '<div class="t">' + (resumen?'<button class="abrir-pieza" data-galeria="'+atributoGrupo+'">'+esc(nombre)+'</button>':esc(nombre)) + '</div>'
             + (sub ? '<div class="m">' + esc(sub) + '</div>' : '')
             + (precio ? '<div class="m">'+esc(precio.toLocaleString('es-MX',{style:'currency',currency:'MXN'}))+' MXN</div>' : '')
-            + '<div><span class="cant">'+g.n+(g.n===1?' disponible en patio':' disponibles en patio')+'</span></div>'
+            + '<div><span class="cant">'+'Disponible en patio'+'</span></div>'
             + '<a class="wa" target="_blank" rel="noopener"'
               + ' data-ev="' + (resumen ? 'me_interesa' : 'pedir_foto') + '"'
               + ' data-cotizacion-nombre="' + esc(sub ? nombre + ' · ' + sub : nombre) + '" data-cotizacion-clave="' + esc(clave) + '"'
@@ -527,16 +545,25 @@ function tarjetasPiezas(piezas,porRelevancia){
 function pintarBusqueda(app,consulta){
   // PZ solo se acepta después de la validación de revisión/conexión en pintar().
   var piezas=Object.keys(PZ).map(function(id){return Object.assign({},PZ[id],{_id:id});}).filter(seEnseña);
-  var resultados=CatalogoBusqueda.buscar(piezas,FAMILIAS,consulta);
+  var buscables=piezas.map(f=>{
+    var {nombre,sub}=descripcionDe(f);
+    return {...f,titulo:nombre+' '+sub};
+  });
+  var resultados=CatalogoBusqueda.buscar(buscables,FAMILIAS,consulta);
   var resumen='<p class="busqueda-resumen" role="status">'+resultados.length+(resultados.length===1?' pieza disponible':' piezas disponibles')+' para <strong>“'+esc(consulta)+'”</strong>'
     +(resultados.some(function(r){return r.aproximada;})?'<br>Incluye coincidencias aproximadas. Revisa el modelo.':'')+'</p>';
   var limpiar='<button type="button" class="busqueda-limpiar" onclick="limpiarBusqueda()">← Ver categorías</button>';
   if(!resultados.length){
     app.innerHTML=limpiar+resumen+'<div class="vacio-caja"><p>No encontramos una coincidencia disponible.<br>Prueba con el nombre, la marca o el modelo, o pregúntanos.</p><a class="wa" target="_blank" rel="noopener" data-ev="busqueda_sin_resultado" href="'+wa('Hola, busco: '+consulta+'. ¿Me pueden ayudar?')+'">💬 Preguntar por esta pieza</a></div>';return;
   }
-  app.innerHTML=limpiar+resumen+tarjetasPiezas(resultados.map(function(r){return Object.assign({},r.pieza,{_busquedaPuntos:r.puntos});}),true);
+  app.innerHTML=limpiar+resumen+tarjetasPiezas(resultados.map(function(r){return Object.assign({},PZ[r.pieza._id],{_id:r.pieza._id,_busquedaPuntos:r.puntos});}),true);
 }
 function limpiarBusqueda(conservarFoco){
+  if(piezaSolicitada){
+    consultaUrl.delete('pieza');
+    history.replaceState(history.state,'',location.pathname+(consultaUrl.size?'?'+consultaUrl.toString():'')+location.hash);
+    piezaSolicitada=null;
+  }
   document.getElementById('buscar-pieza').value='';
   if(location.hash)location.hash='';else pintar();
   document.getElementById('buscar-pieza')[conservarFoco?'focus':'blur']();
