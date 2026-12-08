@@ -3865,43 +3865,14 @@ function diagnosticoLeadway(){
   });
 }
 
-// Cuando Raúl marca una pieza como vendida, si esa pieza estaba publicada en
-// la tienda se baja sola de Leadway. NUNCA tumba la venta: si algo falla
-// (sin internet, token vencido, no la encuentra) la venta ya quedó guardada y
-// solo se avisa para quitarla a mano. Bajar NO borra: solo la saca del
-// escaparate, por si vuelve a entrar una igual.
+// La ficha de una unidad vendida sigue publicada para futuras consultas.
 function bajarDeLeadwayAlVender(p){
-  try {
-    if (!p || !p.enWeb) return;                       // nunca se subió: nada que bajar
-    if (typeof llamarLeadway !== 'function') return;   // puente no disponible
-    var slug = _handleDe(p);
-    var nombre = _tituloLeadway(p);
-    llamarLeadway('buscarPorSlug', { slug: slug }).then(function(r){
-      if (!r.encontrado) {
-        throw new Error('No la encontré en la tienda (buscaba "' + slug + '")');
-      }
-      if (r.producto.enTienda === false) {
-        // Ya estaba fuera: se limpia la marca y no se molesta a nadie.
-        delete p.enWeb; guardar();
-        return null;
-      }
-      return llamarLeadway('bajarDeTienda', { productoId: r.producto.id });
-    }).then(function(res){
-      delete p.enWeb;
-      guardar();
-      if (res) toast('🌐 "' + nombre + '" se bajó de la tienda', 'success');
-      if (typeof renderWeb === 'function' && document.getElementById('view-web')) {
-        try { renderWeb(); } catch(e){}
-      }
-    }).catch(function(e){
-      // La venta NO se toca. Solo se avisa que la web quedó pendiente.
-      console.error('bajar de Leadway:', e);
-      alert('⚠️ La venta quedó registrada, pero NO pude bajarla de la tienda.\n\n' +
-        (e.message || e) + '\n\n' +
-        'Quítala a mano en Leadway (busca "' + slug + '").\n' +
-        'La vas a seguir viendo en la lista ❌ BAJAR de la pestaña 🌐 Web.');
-    });
-  } catch(e) { console.error('bajar de Leadway:', e); }
+  // El conciliador programado también corre cuando Inventario está cerrado.
+  if (!p || typeof llamarLeadway !== 'function') return;
+  llamarLeadway('agotarUnidad', {piezaId:p.id}).catch(function(e){
+    console.error('Existencia de la tienda pendiente:', e);
+    toast('Venta registrada. Sigue pendiente confirmar la existencia en la tienda.', 'info');
+  });
 }
 
 // Le pone el IVA a los productos que subimos por CSV. El archivo no puede

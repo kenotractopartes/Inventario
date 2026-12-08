@@ -208,6 +208,16 @@ exports.handler = async (event) => {
           ivaAntes: !!antes.isTaxesEnabled, ivaAhora: !!r.isTaxesEnabled }, origen);
       }
 
+      // Una venta sólo agota una ficha individual identificada con el inventario.
+      case 'agotarUnidad': {
+        const patio = require('../lib/patio');
+        const unidad = patio.unidades.find(u => u.pieza === peticion.piezaId);
+        if (!unidad) return respuesta(200, {ok:true, identificada:false}, origen);
+        const stock = await patio.corte();
+        await patio.conciliarUnidad(leadway, locationId, stock, unidad);
+        return respuesta(200,{ok:true},origen);
+      }
+
       // Saca un producto de la tienda cuando la pieza ya se vendió. NO lo
       // borra: queda guardado por si vuelve a entrar una igual.
       case 'bajarDeTienda': {
@@ -342,3 +352,5 @@ exports.handler = async (event) => {
     }, origen);
   }
 };
+
+exports.leadway = leadway;

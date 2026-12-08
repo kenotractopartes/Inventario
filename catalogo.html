@@ -249,6 +249,19 @@ function nombreParaCliente(f, fam){
   var clave = t.indexOf(':') >= 0 ? t.slice(t.indexOf(':') + 1).trim() : t;
   var sing = fam.sing || fam.nombre;
   var modelo = modeloDe(f);
+  // Las fichas sólo enriquecen una pieza ya confirmada por la proyección de stock.
+  var ficha = FICHAS[f._id] || {};
+  if(ficha.familia !== f.familia || ficha.titulo !== f.titulo) ficha = {};
+  if(f.familia === 'chasis'){
+    return ['Chasis', f.marca, ficha['año']].filter(Boolean).join(' ');
+  }
+  if(f.familia === 'arboles' && /^\d+$/.test(clave)){
+    return [sing, f.motor, '· referencia ' + clave, ficha.condicion].filter(Boolean).join(' ');
+  }
+  if(f.familia === 'motores'){
+    return [sing, clave || f.motor, ficha.hp && ficha.hp + ' HP',
+      ficha.cpl && 'CPL ' + ficha.cpl].filter(Boolean).join(' ');
+  }
 
   // "Compresor: Compresor DD15" → "DD15"; "Turbo: Turbo C15" → "C15"
   var rep = new RegExp('^' + sing.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s+', 'i');
@@ -387,7 +400,7 @@ function pintarFamilia(app, famId){
 
   var cab = '<button class="volver" onclick="location.hash=\'\'">← Todas las piezas</button>'
           + '<h2 class="titulo">' + esc(fam.nombre) + '</h2>'
-          + '<p>'+piezas.length+' piezas disponibles para venta</p>';
+          + '<p>'+piezas.length+' piezas disponibles en patio</p>';
 
   // ⚠️ Familia SIN piezas cargadas: NO se esconde. Se dice claro que sí se
   //    manejan y se invita a preguntar. Es la mitad del catálogo.
@@ -402,6 +415,12 @@ function pintarFamilia(app, famId){
 }
 
 // Mismas tarjetas, fotografías y WhatsApp para familias y búsqueda.
+function precioPublicoDePatio(f){
+  var ficha = FICHAS[f._id];
+  if(!ficha || ficha.web !== true || ficha.vendida || ficha.apartada || ficha.desarmado ||
+     ficha.familia !== f.familia || ficha.titulo !== f.titulo) return 0;
+  return Number.isFinite(ficha.precioWeb) && ficha.precioWeb > 0 ? ficha.precioWeb : 0;
+}
 function tarjetasPiezas(piezas,porRelevancia){
   var familiasPorId=Object.create(null);
   FAMILIAS.forEach(function(x){familiasPorId[x.id]=x;});
@@ -414,7 +433,7 @@ function tarjetasPiezas(piezas,porRelevancia){
   var grupos = Object.create(null);
   piezas.forEach(function(f){
     var fam=familiasPorId[f.familia];
-    var k = f.familia+'|'+nombreParaCliente(f, fam);
+    var k = JSON.stringify([f.familia,nombreParaCliente(f, fam),modeloDe(f),f.modelKey,precioPublicoDePatio(f)]);
     if(!grupos[k]) grupos[k] = { f:f, ids:[], n:0, puntos:0 };
     grupos[k].puntos=Math.max(grupos[k].puntos,f._busquedaPuntos||0);
     // El representante manda la foto Y el renglón de abajo: se prefiere uno
@@ -458,7 +477,7 @@ function tarjetasPiezas(piezas,porRelevancia){
         var msg = !medios.length
               ? 'Hola, me interesa: ' + nombre + (modelo ? ' — ' + modelo : '')
                 + '. En la página no tiene foto, ¿me pueden mandar una?'
-              : 'Hola, me interesa: ' + nombre + (modelo ? ' — ' + modelo : '') + '. ¿Sigue disponible?';
+              : 'Hola, me interesa: ' + nombre + (modelo ? ' — ' + modelo : '') + '. ¿Me pueden cotizar esta pieza?';
         return '<div class="pz">'
           + (medios.length
               ? '<button type="button" class="foto" data-galeria="'+atributoGrupo+'" aria-label="Ver galería de '+esc(nombre)+'">'
@@ -469,11 +488,12 @@ function tarjetasPiezas(piezas,porRelevancia){
           + '<div class="cuerpo">'
             + '<div class="t">' + (medios.length?'<button class="abrir-pieza" data-galeria="'+atributoGrupo+'">'+esc(nombre)+'</button>':esc(nombre)) + '</div>'
             + (sub ? '<div class="m">' + esc(sub) + '</div>' : '')
-            + '<div><span class="cant">'+g.n+(g.n===1?' disponible':' disponibles')+'</span></div>'
+            + (precioPublicoDePatio(f) ? '<div class="m">'+esc(precioPublicoDePatio(f).toLocaleString('es-MX',{style:'currency',currency:'MXN'}))+' MXN</div>' : '')
+            + '<div><span class="cant">'+g.n+(g.n===1?' disponible en patio':' disponibles en patio')+'</span></div>'
             + '<a class="wa" target="_blank" rel="noopener"'
               + ' data-ev="' + (medios.length ? 'me_interesa' : 'pedir_foto') + '"'
               + ' data-fam="' + esc(fam.id) + '" data-pieza="' + esc(nombre) + '" href="'
-              + wa(msg) + '">' + (medios.length ? '💬 Me interesa' : '💬 Pedir foto') + '</a>'
+              + wa(msg) + '">' + 'Cotizar por WhatsApp' + '</a>'
           + '</div></div>';
       }).join('')
     + '</div>';
