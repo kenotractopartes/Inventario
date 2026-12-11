@@ -1,0 +1,29 @@
+name: Actualizar fichas de patio para búsqueda
+on:
+  workflow_dispatch:
+concurrency: fichas-patio-publicadas
+permissions:
+  contents: write
+  pages: write
+jobs:
+  fichas:
+    if: github.repository == 'kenotractopartes/Inventario' && github.ref == 'refs/heads/main'
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Confirmar proyección pública y generar fichas
+        run: node --test tests/seo-patio.test.mjs && node tools/generar-piezas-seo.mjs
+      - name: Publicar solamente las fichas y el sitemap
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git add -A -- piezas sitemap-piezas.xml
+          if git diff --cached --quiet; then
+            echo "El catálogo coincide con la revisión disponible"
+          else
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Actualiza fichas públicas desde el patio'
+            git push origin HEAD:main
+          fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --jq .status

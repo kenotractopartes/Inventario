@@ -1,0 +1,27 @@
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#19232d;background:#f5f6f8;line-height:1.55}
+*{box-sizing:border-box}
+body{margin:0}
+a{color:#17425f;text-underline-offset:.2em}
+.encabezado,footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.7rem 1.2rem;padding:1rem max(1.2rem,calc((100% - 67rem)/2));background:#fff;border-bottom:1px solid #dce1e6}
+.encabezado a:first-child{color:#131d29;font-weight:750;text-decoration:none}
+main{width:min(100% - 2.4rem,67rem);min-height:70vh;margin:2rem auto 3.5rem}
+.ruta{font-size:.9rem;color:#4c5966;margin:0 0 1.4rem}
+h1{font-size:clamp(1.65rem,4vw,2.65rem);letter-spacing:-.025em;line-height:1.12;margin:0 0 .9rem}
+h2{font-size:1.25rem;margin:2rem 0 .8rem}
+.lista{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.5rem 1rem;list-style:none;padding:0}
+.lista a{display:block;padding:.62rem .78rem;border:1px solid #dce1e6;background:#fff;border-radius:6px;text-decoration:none}
+.lista a:hover{text-decoration:underline}
+.ficha{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:1.5rem;background:#fff;border:1px solid #dce1e6;border-radius:8px;padding:clamp(1.1rem,3vw,2rem)}
+.ficha:not(:has(figure)){grid-template-columns:1fr}
+figure{margin:0;background:#f2f4f7;border-radius:6px}
+img{display:block;width:100%;max-height:30rem;object-fit:contain;aspect-ratio:4/3}
+dl{margin:1.2rem 0}
+dl div{display:grid;grid-template-columns:minmax(6rem,.75fr) 1.25fr;gap:.8rem;padding:.4rem 0;border-top:1px solid #e3e8ec}
+dt{font-weight:600;color:#495765}
+dd{margin:0;overflow-wrap:anywhere}
+.acciones{display:flex;align-items:center;flex-wrap:wrap;gap:.8rem 1rem;margin-top:1.2rem}
+.cotizar{padding:.62rem 1rem;background:#075944;border-radius:6px;color:#fff;font-weight:700;text-decoration:none}
+a:focus-visible{outline:2px solid #a52722;outline-offset:3px}
+footer{border-bottom:0;border-top:1px solid #dce1e6;color:#495765;font-size:.9rem}
+@media(max-width:680px){.ficha{grid-template-columns:1fr}.acciones{align-items:stretch;flex-direction:column}.cotizar{text-align:center}main{margin-top:1.3rem}}
+figcaption{font-size:.9rem;color:#495765;padding:.5rem .75rem}
