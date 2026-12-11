@@ -1,6 +1,11 @@
 name: Actualizar fichas de patio para búsqueda
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/fichas-patio.yml]
+  schedule:
+    - cron: '23 12 * * *'
 concurrency: fichas-patio-publicadas
 permissions:
   contents: write
