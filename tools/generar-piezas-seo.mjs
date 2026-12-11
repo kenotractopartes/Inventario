@@ -151,7 +151,7 @@ function layout({titulo, descripcion, ruta, cuerpo, imagen='', datos, medir=fals
 ${imagen ? '<meta property="og:image" content="'+esc(imagen)+'">' : ''}
 <link rel="stylesheet" href="/web/piezas-seo.css">
 ${datos ? jsonLd(datos) : ''}
-${medir ? '<script defer src="/web/cotizaciones.js?v=20261210"></script>' : ''}
+${medir ? '<script defer src="/web/cotizaciones-fichas.js"></script>' : ''}
 </head>
 <body>
 <header class="encabezado"><a href="${tienda}/">${negocio}</a><a href="${base}">Catálogo de piezas</a></header>

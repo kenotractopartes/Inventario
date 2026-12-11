@@ -6,28 +6,15 @@
   const destinos = new Set([tienda, 'https://www.tractopartes.com']);
   const enTienda = destinos.has(location.origin);
   const enPatio = location.origin === patio && location.pathname === '/catalogo.html';
-  const enFicha = location.origin === patio && /^\/piezas\/[^/]+\/[^/]+\/$/.test(location.pathname);
-  if ((!enTienda && !enPatio && !enFicha) || window.tmaCotizacionesActivo) return;
+  if ((!enTienda && !enPatio) || window.tmaCotizacionesActivo) return;
   window.tmaCotizacionesActivo = true;
   // Cada sitio usa el destino de Analytics que ya tiene configurado.
-  const medicion = (enPatio || enFicha) ? 'G-57V1DFFQG8' : 'G-3EKQXBEP8S';
+  const medicion = enPatio ? 'G-57V1DFFQG8' : 'G-3EKQXBEP8S';
   const mensaje = 'tma-cotizar-pieza-v1';
 
-  function tag() {
-    window.dataLayer = window.dataLayer || [];
-    window.dataLayer.push(arguments);
-  }
-
-  if (enFicha) {
-    const script = document.createElement('script');
-    script.async = true;
-    script.src = 'https://www.googletagmanager.com/gtag/js?id=' + medicion;
-    tag('js', new Date());
-    tag('config', medicion, {allow_google_signals:false, allow_ad_personalization_signals:false});
-    document.head.appendChild(script);
-  }
-
   function registrar(nombre, url) {
+    window.dataLayer = window.dataLayer || [];
+    function tag() { window.dataLayer.push(arguments); }
     tag('event', 'cotizar_pieza', {send_to:medicion, page_title:nombre, page_location:url, transport_type:'beacon'});
   }
 
@@ -61,9 +48,7 @@
       if (nombre && location.pathname.startsWith('/detalle-producto/product/')) {
         registrar(nombre, tienda + location.pathname);
       }
-    } else if (enFicha && a.dataset.cotizacionNombre) {
-      registrar(a.dataset.cotizacionNombre.slice(0, 250), patio + location.pathname);
-    } else if (enPatio && a.dataset.cotizacionClave) {
+    } else if (a.dataset.cotizacionClave) {
       const nombre = a.dataset.cotizacionNombre;
       const clave = a.dataset.cotizacionClave;
       if (window.parent !== window && desdeTienda) {

@@ -46,7 +46,7 @@ test('genera HTML con enlaces, canonical y sitemap sin publicar datos de entrada
   assert.match(pagina,/foto\.jpeg\?alt=media/);
   assert.match(pagina,/rel="canonical" href="https:\/\/fotonas\.tractopartes\.com\/piezas\//);
   assert.match(pagina,/data-cotizacion-nombre="Cofre Freightliner Coronado 2014"/);
-  assert.match(pagina,/cotizaciones\.js/);
+  assert.match(pagina,/cotizaciones-fichas\.js/);
   assert.match(pagina,/Origen%3A\+p%C3%A1gina\+web/);
   assert.doesNotMatch(pagina,/SENSIBLE|PRUEBA|3HSCTAPR6DN123456|otro\.example|privado\.example/);
   assert.equal([...archivos.get('sitemap-piezas.xml').matchAll(/<loc>/g)].length,urls.length);
