@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile, readdir, rm } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Stock from '../catalogo-stock.js';
@@ -73,7 +73,7 @@ function foto(ficha, pieza) {
     for (const url of [m.web,m.hd,m.mini]) {
       try {
         const u = new URL(url);
-        if (u.protocol==='https:' && u.hostname==='firebasestorage.googleapis.com' &&
+        if (!u.username && !u.password && !u.port && u.protocol==='https:' && u.hostname==='firebasestorage.googleapis.com' &&
             ['/v0/b/inventario-julio-26.appspot.com/o/','/v0/b/inventario-julio-26.firebasestorage.app/o/'].some(p=>u.pathname.startsWith(p))) {
           u.search = '?alt=media';
           u.hash = '';
@@ -103,7 +103,9 @@ export function agrupar(stock, fichas) {
     const clave = JSON.stringify([familia.id, norm(titulo)]);
     const hash = createHash('sha256').update(clave).digest('hex').slice(0,12);
     const ruta = base+slug(familia.id)+'/'+slug(titulo)+'-'+hash+'/';
-    const imagen = foto(fichas[id], pieza);
+    const ficha=fichas[id];
+    const imagenes=[...new Set((Array.isArray(ficha?.media)?ficha.media:[]).map(m=>foto({...ficha,media:[m]},pieza)).filter(Boolean))].slice(0,4);
+    const imagen=imagenes[0];
     const grupo = grupos.get(clave) || {familia,titulo,ruta,unidad:id,imagen:'',especificaciones:new Map(),unidades:0};
     grupo.unidades++;
     for (const [campo, valor] of Object.entries(datos)) {
@@ -112,7 +114,7 @@ export function agrupar(stock, fichas) {
       grupo.especificaciones.get(campo).set(norm(valor),valor);
     }
     if (!grupo.imagen && imagen) {
-      grupo.imagen=imagen;
+      grupo.imagen=imagen; grupo.fotos=imagenes;
       grupo.unidad=id;
     }
     grupos.set(clave,grupo);
@@ -134,6 +136,28 @@ function enlacesJerarquia(partes) {
 function jsonLd(data) {
   return '<script type="application/ld+json">'+JSON.stringify(data).replace(/</g,'\\u003c')+'</script>';
 }
+const referencias = {
+ "Mancuernas": "https://images.leadconnectorhq.com/image/f_webp/q_80/r_400/u_https://assets.cdn.filesafe.space/X5IvuUwUt1zHBGlNSCNF/media/69c56b1de249816f22143038.png",
+ "Compresores": "https://images.leadconnectorhq.com/image/f_webp/q_80/r_400/u_https://assets.cdn.filesafe.space/X5IvuUwUt1zHBGlNSCNF/media/69ab07687bdf3816e9a317cc.png",
+ "Chasis": "https://images.leadconnectorhq.com/image/f_webp/q_80/r_400/u_https://assets.cdn.filesafe.space/X5IvuUwUt1zHBGlNSCNF/media/69d7d9fa9c84d38e9e7afa6b.png",
+ "Turbos": "https://images.leadconnectorhq.com/image/f_webp/q_80/r_400/u_https://assets.cdn.filesafe.space/X5IvuUwUt1zHBGlNSCNF/media/69ab08a5c728185628ae4933.png",
+ "Inyectores": "https://images.leadconnectorhq.com/image/f_webp/q_80/r_400/u_https://assets.cdn.filesafe.space/X5IvuUwUt1zHBGlNSCNF/media/69c55ca49619ac6fa0885921.png",
+ "Fanclutches": "https://images.leadconnectorhq.com/image/f_webp/q_80/r_400/u_https://assets.cdn.filesafe.space/X5IvuUwUt1zHBGlNSCNF/media/69ab08198f1e97cb17f6f0d2.png",
+ "Diferenciales": "https://images.leadconnectorhq.com/image/f_webp/q_80/r_400/u_https://assets.cdn.filesafe.space/X5IvuUwUt1zHBGlNSCNF/media/69aaf8a4c728180079ab3a17.png",
+ "Campanas de Motor": "https://images.leadconnectorhq.com/image/f_webp/q_80/r_400/u_https://assets.cdn.filesafe.space/X5IvuUwUt1zHBGlNSCNF/media/69c55ca452ad3b7cfdd5781d.png",
+ "Cigüeñales": "https://images.leadconnectorhq.com/image/f_webp/q_80/r_400/u_https://assets.cdn.filesafe.space/X5IvuUwUt1zHBGlNSCNF/media/69ab07e37bdf380215a32aac.png",
+ "Transmisiones": "https://images.leadconnectorhq.com/image/f_webp/q_80/r_400/u_https://assets.cdn.filesafe.space/X5IvuUwUt1zHBGlNSCNF/media/69ab156236702f18d51f170d.png",
+ "Cabezas de Motor": "https://images.leadconnectorhq.com/image/f_webp/q_80/r_400/u_https://assets.cdn.filesafe.space/X5IvuUwUt1zHBGlNSCNF/media/69ab08d5b003fafda1ee04df.png",
+ "Cabinas": "https://images.leadconnectorhq.com/image/f_webp/q_80/r_400/u_https://assets.cdn.filesafe.space/X5IvuUwUt1zHBGlNSCNF/media/69a8d10f6fa65864dbceb731.png",
+ "Árboles de Levas": "https://images.leadconnectorhq.com/image/f_webp/q_80/r_400/u_https://assets.cdn.filesafe.space/X5IvuUwUt1zHBGlNSCNF/media/69aaf27b6805aabeeab63f11.png",
+ "Motores": "https://images.leadconnectorhq.com/image/f_webp/q_80/r_400/u_https://assets.cdn.filesafe.space/X5IvuUwUt1zHBGlNSCNF/media/69a8d10fb003fa478b9b4d9d.png",
+ "Cofres": "https://images.leadconnectorhq.com/image/f_webp/q_80/r_400/u_https://assets.cdn.filesafe.space/X5IvuUwUt1zHBGlNSCNF/media/69d41f423b2aa54fd7c88246.png",
+ "Quinta Rueda": "https://images.leadconnectorhq.com/image/f_webp/q_80/r_400/u_https://assets.cdn.filesafe.space/X5IvuUwUt1zHBGlNSCNF/media/69a8d10f36702fbd83caf1a2.png",
+ "Otros": "https://images.leadconnectorhq.com/image/f_webp/q_80/r_400/u_https://assets.cdn.filesafe.space/X5IvuUwUt1zHBGlNSCNF/media/69e270141c1a09bb0188c2fb.png"
+};
+const variante=t=>t.replace(/([a-z])([0-9])/gi,'$1 $2');
+const rotulo=g=>[g.titulo,new Map(g.specs).get('condicion')].filter(Boolean).join(' · ');
+const buscador="const el=s=>document.querySelector(s),input=el('input'),out=el('#results'),dialog=el('dialog'),btn=el('figure button');\nfunction norm(s){return s.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'')}\ninput.oninput=()=>{const tokens=input.value.trim().split(/\\s+/).map(norm).filter(Boolean);out.hidden=!tokens.length;out.replaceChildren();if(out.hidden)return;for(const [title,file,detail] of data){const text=norm(title+detail);if(tokens.every(x=>text.includes(x))){const link=document.createElement('a');link.textContent=title;link.href=file;out.append(link)}}if(!out.childElementCount)out.textContent='Prueba con otra marca o modelo.'};\nel('form').onsubmit=e=>{e.preventDefault();if(!out.hidden)out.querySelector('a')?.click()};document.onclick=e=>{if(!e.target.closest('form'))out.hidden=true};document.onkeydown=e=>{if(e.key==='Escape')out.hidden=true};\nif(btn){btn.onclick=()=>{el('dialog img').alt=el('figure img').alt;el('dialog img').src=el('figure img').src;el('dialog figcaption').textContent=el('figure figcaption').textContent;dialog.showModal()};el('dialog button').onclick=()=>dialog.close()}\n\n";
 function layout({titulo, descripcion, ruta, cuerpo, imagen='', datos, medir=false}) {
   const url = sitio+ruta;
   return `<!doctype html>
@@ -149,14 +173,20 @@ function layout({titulo, descripcion, ruta, cuerpo, imagen='', datos, medir=fals
 <meta property="og:description" content="${esc(descripcion)}">
 <meta property="og:url" content="${esc(url)}">
 ${imagen ? '<meta property="og:image" content="'+esc(imagen)+'">' : ''}
-<link rel="stylesheet" href="/web/piezas-seo.css">
+<link rel="icon" type="image/png" sizes="192x192" href="/web/magana.png">
+<link rel="stylesheet" href="/web/catalogo-nacional.css">
+<script defer src="/piezas/buscar.js"></script>
 ${datos ? jsonLd(datos) : ''}
 ${medir ? '<script defer src="/web/cotizaciones-fichas.js"></script>' : ''}
 </head>
 <body>
-<header class="encabezado"><a href="${tienda}/">${negocio}</a><a href="${base}">Catálogo de piezas</a></header>
-<main>${cuerpo}</main>
-<footer><a href="${tienda}/contacto">Contacto y ubicación</a><span>Ing. Francisco Beltrán 3163, Monterrey, Nuevo León</span></footer>
+<aside><div class="wrap bar"><span>Monterrey, Nuevo León</span><a href="/piezas/envios/">Envíos a todo México →</a></div></aside>
+<header><div class="wrap"><a href="/piezas/"><img src="/web/logo-magana.png" alt="Tractopartes Magaña"></a>
+<form role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input type="search" aria-label="Buscar refacción" placeholder="Buscar pieza, marca o modelo" autocomplete="off"><div id="results" hidden></div></form>
+<a class="flex" href="/catalogo.html">Catálogo en vivo ↗</a></div></header>
+<main class="wrap">${cuerpo}<p><a href="/piezas/modelos/">Marcas y modelos →</a></p></main>
+<footer><div class="bar wrap"><a href="${tienda}/contacto">Ing. Francisco Beltrán 3163, Monterrey, Nuevo León ↗</a><span>Tractopartes Magaña S.A. de C.V.</span></div></footer>
+<dialog><button>Cerrar ✕</button><img alt=""><figcaption></figcaption></dialog>
 </body>
 </html>\n`;
 }
@@ -165,23 +195,28 @@ function ficha(g, relacionados) {
   const {familia,titulo,ruta,specs,imagen,unidad}=g;
   const famRuta=base+slug(familia.id)+'/';
   const catalogo=sitio+'/catalogo.html?pieza='+encodeURIComponent(unidad)+'#'+encodeURIComponent(familia.id);
-  const descripcion=`${titulo} en Monterrey. Consulta disponibilidad y cotiza por WhatsApp con ${negocio}. Envíos a todo México.`;
+  const visual=imagen||referencias[familia.nombre];
+  const descripcion=`${rotulo(g)}. Envíos desde Monterrey a todo México. Cotiza con ${negocio}.`;
   const mensaje=`Hola, quiero cotizar ${titulo}.${imagen?'':' ¿Me pueden mandar fotos?'}\n${sitio+ruta}\n\nOrigen: página web de Tractopartes Magaña`;
   const jerarquia=[['Catálogo',sitio+base],[familia.nombre,sitio+famRuta],[titulo,sitio+ruta]];
-  return layout({titulo:titulo+' en Monterrey | '+negocio, descripcion, ruta, imagen, medir:true,
+  return layout({titulo:rotulo(g)+' · Envíos a todo México | '+negocio, descripcion, ruta, imagen, medir:true,
     datos:{'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:jerarquia.map(([name,item],i)=>
       ({'@type':'ListItem',position:i+1,name,item}))},
     cuerpo:enlacesJerarquia(jerarquia.slice(0,-1))+`<article class="ficha">
-${imagen ? '<figure><img src="'+esc(imagen)+'" alt="'+esc(titulo)+'" fetchpriority="high">'+(g.unidades>1?'<figcaption>Foto de un ejemplar</figcaption>':'')+'</figure>' : ''}
-<div><h1>${esc(titulo)}</h1>
+<figure>${visual?'<button aria-label="Ampliar imagen"><img src="'+esc(visual)+'" alt="'+esc(imagen?titulo:'Referencia de '+familia.nombre)+'" fetchpriority="high"></button>':''}
+<figcaption>${imagen?(g.unidades>1?'Foto de un ejemplar':'Foto de inventario'):visual?'Referencia de la familia · Pide una foto de la pieza a ventas':'Solicita fotos de la pieza al cotizar'}</figcaption>
+${(g.fotos||[]).slice(1).map((f,i)=>'<a href="'+esc(f)+'" target="_blank" rel="noopener"><img style="width:72px;height:72px;object-fit:contain" loading="lazy" src="'+esc(f)+'" alt="'+esc(titulo)+' · Vista '+(i+2)+'"></a>').join('')}</figure>
+<div><div class="tag">${esc(familia.nombre)}</div><h1>${esc(titulo)}</h1>
 ${g.unidades>1?'<p>Especificaciones registradas para este modelo.</p>':''}
 ${specs.length?'<dl>'+specs.map(([k,v])=>'<div><dt>'+esc(campos[k])+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>':''}
-<p>Consulta disponibilidad en Monterrey. Hacemos envíos a todo México.</p>
+${variante(titulo)!==titulo?'<p>Otra forma de buscar esta pieza · '+esc(variante(titulo))+'</p>':''}
+<p><a href="/piezas/envios/">Envíos desde Monterrey a todo México →</a></p>
 <div class="acciones">
-<a class="cotizar" href="${esc(wa(mensaje))}" rel="nofollow" data-cotizacion-nombre="${esc(titulo)}">Cotizar por WhatsApp</a>
-<a href="${esc(catalogo)}">Ver en el catálogo en vivo</a>
+<a class="quote cotizar" href="${esc(wa(mensaje))}" rel="nofollow" data-cotizacion-nombre="${esc(titulo)}">Cotizar por WhatsApp</a>
+<p class="hint">Confirma precio y disponibilidad con ventas.</p>
+<a class="live" href="${esc(catalogo)}">Ver pieza en el catálogo en vivo →</a>
 </div></div></article>
-${relacionados.length?'<section><h2>Más en '+esc(familia.nombre)+'</h2><ul class="lista">'+relacionados.map(g=>'<li><a href="'+esc(g.ruta)+'">'+esc(g.titulo)+'</a></li>').join('')+'</ul></section>':''}`});
+${relacionados.length?'<section class="more"><h2>Más en '+esc(familia.nombre)+'</h2><ul class="lista grid">'+relacionados.map(g=>'<li><a href="'+esc(g.ruta)+'">'+esc(g.titulo)+'</a></li>').join('')+'</ul></section>':''}`});
 }
 
 export function generar(stock, fichas) {
@@ -190,7 +225,7 @@ export function generar(stock, fichas) {
   const urls=[sitio+base];
   const porFamilia=Stock.familias.map(f=>({f,grupos:grupos.filter(g=>g.familia===f)})).filter(r=>r.grupos.length);
   const add=(ruta,contenido)=>archivos.set(ruta.slice(1)+'index.html',contenido);
-  const lista=items=>'<ul class="lista">'+items.map(([n,u])=>'<li><a href="'+esc(u)+'">'+esc(n)+'</a></li>').join('')+'</ul>';
+  const lista=items=>'<ul class="lista grid">'+items.map(([n,u])=>'<li><a href="'+esc(u)+'">'+esc(n)+'</a></li>').join('')+'</ul>';
   add(base,layout({titulo:'Tractopartes y refacciones para tráiler en Monterrey | Magaña',
     descripcion:'Encuentra motores diésel, diferenciales, cofres, turbos y otras refacciones para tractocamión. Cotiza por WhatsApp en Monterrey, con envíos a todo México.',
     ruta:base, datos:{'@context':'https://schema.org','@type':'AutoPartsStore',name:negocio,
@@ -200,6 +235,33 @@ export function generar(stock, fichas) {
 <p>Explora por tipo de pieza, revisa las especificaciones y cotiza por WhatsApp. Hacemos envíos a todo México.</p>
 ${lista(porFamilia.map(({f})=>[f.nombre,base+slug(f.id)+'/']))}
 <p><a href="${sitio}/catalogo.html">Ver existencias de hoy en el catálogo</a></p>`}));
+  if(grupos.length){
+    const pagina=(ruta,titulo,cuerpo)=>{
+      urls.push(sitio+ruta);
+      add(ruta,layout({titulo:titulo+' | '+negocio,descripcion:titulo+'. Consulta piezas y solicita cotización desde Monterrey para todo México.',ruta,
+        cuerpo:enlacesJerarquia([['Catálogo',base],['Marcas y modelos',base+'modelos/']])+'<h1>'+esc(titulo)+'</h1>'+cuerpo}));
+    };
+    pagina(base+'envios/','Envíos de tractopartes a todo México',
+      '<h2>Antes de cotizar</h2><p>Comparte el enlace de la pieza, tu municipio y código postal. Si tienes una foto de la placa del motor o de la pieza, envíala para revisar el modelo con ventas.</p><h2>Salida desde Monterrey</h2><p>Confirma existencia, condición, costo del flete y tiempo estimado antes de pagar. Para motores y piezas pesadas, indica si cuentas con equipo de descarga o prefieres recoger en terminal.</p><a href="/piezas/">Buscar una pieza →</a>');
+    const indices=new Map();
+    for(const g of grupos) for(const [k,v] of g.specs){
+      if(!['marca','modelo','motor'].includes(k)||v.includes(' · ')||!slug(v)||v.length>45)continue;
+      const key=(k==='marca'?'marca':'modelo')+'-'+slug(v);
+      if(!indices.has(key))indices.set(key,{v,items:new Set()});
+      indices.get(key).items.add(g);
+    }
+    const menu=[];
+    for(const [key,{v,items}] of indices){
+      if(items.size<2)continue;
+      const ruta=base+'modelos/'+key+'/';
+      const t=(key.startsWith('marca-')?'Marca ':'Modelo ')+v;
+      menu.push([t,ruta]);
+      pagina(ruta,t+' · Refacciones en México',lista([...items].map(g=>[rotulo(g),g.ruta])));
+    }
+    pagina(base+'modelos/','Marcas y modelos de tractopartes',lista(menu.length?menu:grupos.map(g=>[rotulo(g),g.ruta])));
+    const datos=grupos.map(g=>[rotulo(g),g.ruta,[g.familia.nombre,...g.specs.map(s=>s[1])].join(' ')]);
+    archivos.set('piezas/buscar.js','const data='+JSON.stringify(datos)+';\n'+buscador.trimEnd()+'\n');
+  }
   for (const {f,grupos:items} of porFamilia) {
     const ruta=base+slug(f.id)+'/';
     urls.push(sitio+ruta);
@@ -214,10 +276,11 @@ ${lista(porFamilia.map(({f})=>[f.nombre,base+slug(f.id)+'/']))}
       add(g.ruta,ficha(g,relacionados));
     }
   }
-  if (urls.length !== archivos.size || new Set(urls).size !== urls.length) throw Error('Rutas de catálogo duplicadas.');
+  if (urls.length !== archivos.size-Number(archivos.has("piezas/buscar.js")) || new Set(urls).size !== urls.length) throw Error('Rutas de catálogo duplicadas.');
+  const fotos=new Map(grupos.filter(g=>g.imagen).map(g=>[sitio+g.ruta,g.fotos]));
   archivos.set('sitemap-piezas.xml','<?xml version="1.0" encoding="UTF-8"?>\n'
-    +'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-    +urls.map(url=>'  <url><loc>'+esc(url)+'</loc></url>').join('\n')+'\n</urlset>\n');
+    +'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'
+    +urls.map(url=>'  <url><loc>'+esc(url)+'</loc>'+(fotos.has(url)?fotos.get(url).map(f=>'<image:image><image:loc>'+esc(f)+'</image:loc></image:image>').join(''):'')+'</url>').join('\n')+'\n</urlset>\n');
   return {archivos,grupos,porFamilia,urls};
 }
 
@@ -242,7 +305,15 @@ async function aplicar(raiz, archivos) {
     for (const e of entradas) {
       const sub=dir+'/'+e.name;
       if (e.isDirectory()) await retirar(sub);
-      else if (e.isFile() && e.name==='index.html' && !archivos.has(sub)) await rm(join(raiz,sub));
+      else if (e.isFile() && e.name==='index.html' && !archivos.has(sub)) {
+        const rutaAnterior='/'+sub.slice(0,-10);
+        const previo=await readFile(join(raiz,sub),'utf8');
+        if(previo.includes('name="robots" content="noindex"'))continue;
+        const nombreAnterior=previo.match(/<h1>([^<]{1,200})<\/h1>/)?.[1]||'Pieza';
+        const aviso=layout({titulo:'Consulta alternativas | '+negocio,descripcion:'Consulta otras piezas disponibles.',ruta:rutaAnterior,
+          cuerpo:'<h1>'+esc(nombreAnterior)+'</h1><p>Esta ficha ya no aparece en el inventario vigente.</p><a href="/piezas/">Ver otras piezas disponibles →</a>'}).replace('<head>','<head><meta name="robots" content="noindex">');
+        await writeFile(join(raiz,sub),aviso);
+      }
     }
   }
   for (const [ruta,contenido] of archivos) {
@@ -256,7 +327,23 @@ async function aplicar(raiz, archivos) {
 async function main(){
   const raiz = fileURLToPath(new URL('..',import.meta.url));
   const {stock,fichas}=await corte();
+  // Solo se solicita la URL pública normalizada de las fotos ya seleccionadas.
+  const pendientes=[...new Set(agrupar(stock,fichas).flatMap(g=>g.fotos||[]))];
+  const validas=new Set();
+  await Promise.all(Array.from({length:8},async()=>{
+    while(pendientes.length){
+      const url=pendientes.pop();
+      const r=await fetch(url,{method:'HEAD',redirect:'error',signal:AbortSignal.timeout(8000)});
+      if(r.ok&&/^image\//i.test(r.headers.get('content-type')||''))validas.add(url);
+      else if(![403,404,410].includes(r.status))throw Error('No se pudo verificar el servicio de fotos');
+    }
+  }));
+  for(const [id,f] of Object.entries(fichas||{})){
+    if(!Array.isArray(f?.media)||!stock.piezas?.[id])continue;
+    f.media=f.media.filter(m=>validas.has(foto({...f,media:[m]},stock.piezas[id])));
+  }
   const {archivos,grupos,porFamilia}=generar(stock,fichas);
+  if(!grupos.length)archivos.set('piezas/buscar.js','const data=[];\n'+buscador.trimEnd()+'\n');
   await aplicar(raiz,archivos);
   console.log(JSON.stringify({unidades:stock.total,unidadesIdentificadas:grupos.reduce((n,g)=>n+g.unidades,0),revision:stock.revision,modelos:grupos.length,familias:porFamilia.length,
     ejemplos:grupos.filter(g=>/rockwell|cofre freightliner|cummins l10/i.test(g.titulo)).slice(0,8).map(g=>({titulo:g.titulo,ruta:g.ruta}))}));
