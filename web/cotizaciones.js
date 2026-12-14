@@ -33,6 +33,10 @@
   }
   const origen = document.referrer ? new URL(document.referrer).origin : '';
   const desdeTienda = destinos.has(origen);
+  if (enPatio && window.parent === window && desdeTienda) {
+    history.replaceState({...history.state, tmaDesdeTienda:true}, '');
+  }
+
   function clic(e) {
     if (!e.isTrusted || (e.type === 'click' ? e.button !== 0 : e.button !== 1)) return;
     const a = e.target.closest?.('a[href]');
@@ -49,7 +53,7 @@
       const clave = a.dataset.cotizacionClave;
       if (window.parent !== window && desdeTienda) {
         window.parent.postMessage({tipo:mensaje,nombre,clave}, origen);
-      } else if (window.parent === window) {
+      } else if (window.parent === window && (desdeTienda || history.state?.tmaDesdeTienda)) {
         registrarPatio(nombre, clave);
       }
     }
@@ -57,15 +61,3 @@
   document.addEventListener('click', clic, true);
   document.addEventListener('auxclick', clic, true);
 })();
-
-;(()=>{
- if(!document.createElement||window.tmaFolios)return
- const s=document.createElement('script')
- s.src='https://fotonas.tractopartes.com/web/folios.js'
- document.head.appendChild(s)
-})()
-;if(typeof document!=='undefined'&&document.createElement){
- const js=document.createElement('script')
- js.src='https://fotonas.tractopartes.com/web/solicitar-pieza.js'
- document.head.appendChild(js)
-}

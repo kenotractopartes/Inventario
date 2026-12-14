@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-const src=fs.readFileSync(__dirname+'/../web/cotizaciones.js','utf8');
+const src=fs.readFileSync(__dirname+'/../web/cotizaciones-catalogo.js','utf8');
 function sim(referrer='',iframe=false,tienda=false){
   const handlers={},sent=[],parent={postMessage:(m,o)=>sent.push([m,o])};
   const listen=(name,fn)=>{(handlers[name]??=[]).push(fn)};
@@ -28,3 +28,8 @@ test('Marco de tienda mide una vez en el padre',()=>{
 test('No contar visita, otro destino, botón general ni evento artificial',()=>{
  const x=sim();x.fire('click',evt({...link,dataset:{}}));x.fire('click',evt({...link,hostname:'example.org'}));x.fire('click',{...evt(),isTrusted:false});assert.equal(x.win.dataLayer,undefined);
 });
+test('La tienda conserva la firma de integridad de Leadway',()=>{
+ const hash=require('node:crypto').createHash('sha384').update(fs.readFileSync(__dirname+'/../web/cotizaciones.js')).digest('base64')
+ assert.equal(hash,'BRiMHKpnX+JD2uL4Nmw6WInaxN/sHP4FEccwtH8wQW1SaiL25EtkeSCu5+zx40l9')
+ assert.match(fs.readFileSync(__dirname+'/../catalogo.html','utf8'),/src="web\/cotizaciones-catalogo\.js\?/)
+})
