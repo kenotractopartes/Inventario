@@ -33,10 +33,6 @@
   }
   const origen = document.referrer ? new URL(document.referrer).origin : '';
   const desdeTienda = destinos.has(origen);
-  if (enPatio && window.parent === window && desdeTienda) {
-    history.replaceState({...history.state, tmaDesdeTienda:true}, '');
-  }
-
   function clic(e) {
     if (!e.isTrusted || (e.type === 'click' ? e.button !== 0 : e.button !== 1)) return;
     const a = e.target.closest?.('a[href]');
@@ -53,7 +49,7 @@
       const clave = a.dataset.cotizacionClave;
       if (window.parent !== window && desdeTienda) {
         window.parent.postMessage({tipo:mensaje,nombre,clave}, origen);
-      } else if (window.parent === window && (desdeTienda || history.state?.tmaDesdeTienda)) {
+      } else if (window.parent === window) {
         registrarPatio(nombre, clave);
       }
     }
