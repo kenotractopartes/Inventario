@@ -44,7 +44,7 @@ export function servicio({store,esTitular,permitir,sal,ahora=()=>new Date()}){
     if(!registro)return fin(200,{entradas:[]})
     if(!registro.data?.entradas)return fin(503)
     const rows=Object.values(registro.data.entradas).filter(row=>!folio||row.folio===folio)
-    rows.sort((a,b)=>Number(b.folio.split('-')[1])-Number(a.folio.split('-')[1]))
+    rows.reverse().sort((a,b)=>b.fecha.localeCompare(a.fecha))
     return fin(200,{entradas:rows.slice(0,50).map(({folio,canal,pieza,ref,fecha})=>({folio,canal,pieza,ref,fecha}))})
    }
    if(Object.keys(data).some(k=>!['canal','producto','referencia','id'].includes(k)))return fin(400)

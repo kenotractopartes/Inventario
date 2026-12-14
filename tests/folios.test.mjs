@@ -42,8 +42,41 @@ const canales=['WEB','FB','IG','CAT','INV']
 const datos=Array.from({length:50},(_,i)=>({id:randomUUID(),canal:canales[i%5],producto:'Motor',referencia:'isx'}))
 const folios=await Promise.all([...datos,...datos].map(x=>intencion(conexion(),x)))
 assert.deepEqual(folios.slice(0,50),folios.slice(50))
-assert.equal(new Set(folios.map(f=>f.split('-')[1])).size,50)
-assert.equal(await intencion(conexion(),{...datos[0],id:randomUUID()}),'WEB-51')
+assert.equal(new Set(folios).size,50)
+for(const [patron,inicio,n] of [[/^WEB-/,14,10],[/^(FB|IG)-/,342,20],[/^CAT-/,1,10],[/^INV-/,1,10]]){
+ const numeros=folios.slice(0,50).filter(x=>patron.test(x)).map(x=>Number(x.split('-')[1])).sort((a,b)=>a-b)
+ assert.deepEqual(numeros,Array.from({length:n},(_,i)=>inicio+i))
+}
+assert.equal(await intencion(conexion(),{...datos[0],id:randomUUID()}),'WEB-24')
 await assert.rejects(intencion(conexion(),{...datos[0],canal:'IG'}))
 await assert.rejects(intencion(conexion(),{...datos[0],canal:'ML'}))
+}
+{
+ const {createHash}=await import('node:crypto')
+ const clave=id=>createHash('sha256').update(id).digest('hex')
+ const anterior={id:randomUUID(),canal:'INV',producto:'Motor',referencia:'motor'}
+ const entradas={
+  [clave(randomUUID())]:{canal:'FB',folio:'FB-1',pieza:'Motor',ref:'a',fecha:'2026-01-01T01:00:00.000Z'},
+  [clave(anterior.id)]:{canal:'INV',folio:'INV-2',pieza:'Motor',ref:'motor',fecha:'2026-01-01T02:00:00.000Z'}
+ }
+ rows.set('intenciones',{data:{ultimo:2,entradas},etag:randomUUID()})
+ abierto=true
+ const alta=canal=>intencion(store,{...anterior,id:randomUUID(),canal})
+ assert.equal(await alta('FB'),'FB-342')
+ assert.equal(await alta('WEB'),'WEB-14')
+ assert.equal(await alta('IG'),'IG-343')
+ assert.equal(await alta('INV'),'INV-1')
+ assert.equal(await alta('INV'),'INV-3')
+ assert.equal(await intencion(store,anterior),'INV-2')
+ assert.equal(await alta('CAT'),'CAT-1')
+ const lista=async folio=>(await (await enviar({...historial,folio},panel,'simulacion')).json()).entradas
+ const ultimos=await lista('')
+ assert.equal(ultimos.length,8)
+ assert.equal(ultimos[0].folio,'CAT-1')
+ assert.equal((await lista('inv-2'))[0].folio,'INV-2')
+ const guardado=rows.get('intenciones').data
+ assert.equal(guardado.ultimo,undefined)
+ guardado.total++
+ await assert.rejects(alta('FB'))
+ console.log('OK migración, huecos, búsqueda, fecha y contador inconsistente')
 }

@@ -14,6 +14,27 @@ async function cas(store,key,update){
  }
  throw Error('Reintentar')
 }
+// Primer sufijo asignable en cada serie. El historial anterior se conserva intacto.
+const inicio={META:342,WEB:14,CAT:1,INV:1}
+const serie=canal=>canal==='FB'||canal==='IG'?'META':canal
+function asignar(data,canal){
+ const filas=Object.values(data.entradas)
+ // Solo leer el formato global anterior o la versión nueva completa.
+ const valido=data.version===undefined?data.ultimo===filas.length:
+   data.version===2&&data.total===filas.length
+ if(!valido||filas.length>=50000)throw Error('Revisar archivo')
+ const grupo=serie(canal),usados=new Set()
+ for(const row of filas){
+  if(serie(row.canal)!==grupo)continue
+  const [red,sufijo]=row.folio.split('-')
+  if(red!==row.canal||!/^[1-9]\d{0,14}$/.test(sufijo))throw Error('Revisar folio')
+  usados.add(Number(sufijo))
+ }
+ // Los registros globales pueden ocupar números sueltos de esta serie.
+ let numero=inicio[grupo]
+ while(usados.has(numero))numero++
+ return {folio:canal+'-'+numero,total:filas.length+1}
+}
 // Control de velocidad y origen en la función antes de invocar este módulo.
 export async function intencion(store,{id,canal,producto,referencia},fecha=new Date()){
  okId(id);requireValue(['WEB','CAT','INV','FB','IG'].includes(canal))
@@ -31,12 +52,9 @@ export async function intencion(store,{id,canal,producto,referencia},fecha=new D
    requireValue(actual.canal===canal&&actual.pieza===pieza&&actual.ref===ref)
    return {reply:actual.folio}
   }
-  if(data.ultimo!==Object.keys(data.entradas).length||data.ultimo>=50000)throw Error('Revisar archivo')
-  const numero=data.ultimo+1
-  requireValue(Number.isSafeInteger(numero)&&numero>0)
-  const folio=canal+'-'+numero
+  const {folio,total}=asignar(data,canal)
   data.entradas[key]={folio,canal,pieza,ref,fecha:fecha.toISOString()}
-  data.ultimo=numero
-  return {next:data,reply:folio}
+  // Un escritor antiguo debe fallar cerrado en vez de volver al contador global.
+  return {next:{version:2,total,entradas:data.entradas},reply:folio}
  })
 }
