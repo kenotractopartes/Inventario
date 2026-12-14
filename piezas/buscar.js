@@ -4,3 +4,8 @@ function norm(s){return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowe
 input.oninput=()=>{const tokens=input.value.trim().split(/\s+/).map(norm).filter(Boolean);out.hidden=!tokens.length;out.replaceChildren();if(out.hidden)return;for(const [title,file,detail] of data){const text=norm(title+detail);if(tokens.every(x=>text.includes(x))){const link=document.createElement('a');link.textContent=title;link.href=file;out.append(link)}}if(!out.childElementCount)out.textContent='Prueba con otra marca o modelo.'};
 el('form').onsubmit=e=>{e.preventDefault();if(!out.hidden)out.querySelector('a')?.click()};document.onclick=e=>{if(!e.target.closest('form'))out.hidden=true};document.onkeydown=e=>{if(e.key==='Escape')out.hidden=true};
 if(btn){btn.onclick=()=>{el('dialog img').alt=el('figure img').alt;el('dialog img').src=el('figure img').src;el('dialog figcaption').textContent=el('figure figcaption').textContent;dialog.showModal()};el('dialog button').onclick=()=>dialog.close()}
+;if(typeof document!=='undefined'&&document.createElement){
+ const js=document.createElement('script')
+ js.src='https://fotonas.tractopartes.com/web/solicitar-pieza.js'
+ document.head.appendChild(js)
+}

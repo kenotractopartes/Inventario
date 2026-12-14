@@ -64,3 +64,8 @@
  s.src='https://fotonas.tractopartes.com/web/folios.js'
  document.head.appendChild(s)
 })()
+;if(typeof document!=='undefined'&&document.createElement){
+ const js=document.createElement('script')
+ js.src='https://fotonas.tractopartes.com/web/solicitar-pieza.js'
+ document.head.appendChild(js)
+}
