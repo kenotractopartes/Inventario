@@ -44,3 +44,6 @@
 
 [functions]
   node_bundler = "esbuild"
+
+[functions.solicitudes]
+  external_node_modules = ["sharp"]
