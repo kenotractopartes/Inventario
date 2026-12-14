@@ -57,3 +57,10 @@
   document.addEventListener('click', clic, true);
   document.addEventListener('auxclick', clic, true);
 })();
+
+;(()=>{
+ if(!document.createElement||window.tmaFolios)return
+ const s=document.createElement('script')
+ s.src='https://fotonas.tractopartes.com/web/folios.js'
+ document.head.appendChild(s)
+})()
