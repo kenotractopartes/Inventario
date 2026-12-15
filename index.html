@@ -990,7 +990,6 @@ mostrarEstadoAcceso('pending');
   <button data-view="buscar">🔧 Piezas</button>
   <button data-view="estatus">🔗 Maura</button>
   <button data-view="ventas">💵 Ventas</button>
-  <button data-view="web">🌐 Web</button>
   <button data-view="salidas">📤 Salidas</button>
   <button data-view="admin">📝 Administrar</button>
   <button data-view="exportar">⚙️ Exportar</button>
@@ -1135,6 +1134,7 @@ mostrarEstadoAcceso('pending');
 
 <!-- CAMBIOS PARA LA PÁGINA WEB (para quien la actualiza en Leadway) -->
 <section class="view" id="view-web">
+  <button type="button" class="btn" id="volver-admin" onclick="showView('admin')">← Volver a Administrar</button>
   <h2>Página web</h2>
   <section id="web-revision" aria-label="Revisión de fichas de tienda">
     <h3>En patio, agotadas en la tienda</h3>
@@ -1287,6 +1287,10 @@ mostrarEstadoAcceso('pending');
 
 <section class="view" id="view-admin">
   <h2>Administrar Catálogos</h2>
+  <div class="card">
+    <button type="button" class="btn" id="abrir-web" onclick="showView('web')">🌐 Web</button>
+    <span style="display:inline-block;margin:8px">Revisar fichas y herramientas de publicación</span>
+  </div>
   <!-- Espacio usado por las fotos/videos en la nube -->
   <div id="caja-espacio"></div>
   <div class="info-bar">Agrega o quita <strong>marcas, modelos, motores</strong> sin depender de nadie. Los cambios se guardan al momento.</div>
@@ -3525,7 +3529,7 @@ document.querySelectorAll('nav button').forEach(b => {
 });
 
 function showView(name) {
-  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.view === (name === 'web' ? 'admin' : name)));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
   if (name === 'camiones') renderCamiones();
   if (name === 'buscar') renderBusqueda();
