@@ -40,9 +40,9 @@ export async function recibir(req,{store,admitir,fecha=new Date()}){
   try{
    const f=await new Response(Buffer.concat(partes),{headers:{'Content-Type':req.headers.get('content-type')}}).formData()
    for(const k of f.keys())if(!campos.includes(k)||f.getAll(k).length!==1)fail()
-   for(const k of campos.slice(0,5))if(typeof f.get(k)!=='string')fail()
-   if(!/^(?:[1-9]|[12]\d|3[012])$/.test(f.get('estado'))||f.get('acepto')!=='true')fail()
-   data={id:f.get('id'),pieza:f.get('pieza'),whatsapp:f.get('whatsapp'),acepto:true,estado:Number(f.get('estado')),foto:await normalizar(f.get('foto'))}
+   for(const k of ['id','pieza','whatsapp','acepto'])if(typeof f.get(k)!=='string')fail()
+   if((f.has('estado')&&!/^(?:[1-9]|[12]\d|3[012])$/.test(f.get('estado')))||f.get('acepto')!=='true')fail()
+   data={id:f.get('id'),pieza:f.get('pieza'),whatsapp:f.get('whatsapp'),acepto:true,foto:await normalizar(f.get('foto'))}
   }catch{return fin(400)}
   const folio=await solicitar(store,data,fecha)
   const key=createHash('sha256').update(data.id).digest('hex')

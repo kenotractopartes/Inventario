@@ -66,6 +66,6 @@
 })()
 ;if(typeof document!=='undefined'&&document.createElement){
  const js=document.createElement('script')
- js.src='https://fotonas.tractopartes.com/web/solicitar-pieza.js'
+ js.src='https://fotonas.tractopartes.com/web/solicitar-movil.js'
  document.head.appendChild(js)
 }

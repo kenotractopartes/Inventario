@@ -14,13 +14,13 @@ async function cas(store,key,update){
  }
  throw Error('Reintentar')
 }
-export async function solicitar(store,{id,pieza,whatsapp,estado,acepto,foto},fecha=new Date()){
- okId(id);requireValue(acepto===true&&Number.isInteger(estado)&&estado>=1&&estado<=32)
+export async function solicitar(store,{id,pieza,whatsapp,acepto,foto},fecha=new Date()){
+ okId(id);requireValue(acepto===true)
  requireValue(typeof whatsapp==='string'&&/^[2-9]\d{9}$/.test(whatsapp))
  pieza=clean(pieza,180);requireValue(pieza.length>=3)
  // La función de entrada debe decodificar y recomprimir antes de esta capa.
  if(foto)requireValue(Buffer.isBuffer(foto)&&foto.length<=320000&&foto[0]===255&&foto[1]===216&&foto.at(-1)===217&&foto.at(-2)===255)
- const campos={pieza,whatsapp,estado,acepto,foto:foto?.toString('base64')||null}
+ const campos={pieza,whatsapp,acepto,foto:foto?.toString('base64')||null}
  const digest=hash(JSON.stringify(campos)),key=hash(id)
  const folio='SOL-'+key.slice(0,16).toUpperCase()
  return cas(store,'solicitudes/'+key,prev=>{

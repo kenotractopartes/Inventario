@@ -6,6 +6,6 @@ el('form').onsubmit=e=>{e.preventDefault();if(!out.hidden)out.querySelector('a')
 if(btn){btn.onclick=()=>{el('dialog img').alt=el('figure img').alt;el('dialog img').src=el('figure img').src;el('dialog figcaption').textContent=el('figure figcaption').textContent;dialog.showModal()};el('dialog button').onclick=()=>dialog.close()}
 ;if(typeof document!=='undefined'&&document.createElement){
  const js=document.createElement('script')
- js.src='https://fotonas.tractopartes.com/web/solicitar-pieza.js'
+ js.src='https://fotonas.tractopartes.com/web/solicitar-movil.js'
  document.head.appendChild(js)
 }

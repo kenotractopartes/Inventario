@@ -11,7 +11,7 @@ const store={getWithMetadata:async k=>rows.get(k),set:async(k,s,opt)=>{
 }}
 const foto=await sharp({create:{width:1400,height:600,channels:3,background:'white'}}).withExif({IFD0:{Artist:'Simulado'}}).png().toBuffer()
 const id=randomUUID()
-const solicitud={id,pieza:'Motor ISX',whatsapp:'2000000000',estado:'19',acepto:'true',foto:new Blob([foto],{type:'image/png'})}
+const solicitud={id,pieza:'Motor ISX',whatsapp:'2000000000',acepto:'true',foto:new Blob([foto],{type:'image/png'})}
 const opciones={store,admitir:async()=>true,fecha:new Date('2026-12-13T22:00:00Z')}
 async function enviar(datos={},op={},origin='https://fotonas.tractopartes.com'){
  const body=new FormData()
@@ -29,6 +29,8 @@ assert.deepEqual(await respuestas[0].json(),await respuestas[1].json())
 assert.equal(rows.size,1)
 assert.equal((await enviar({pieza:'Otra'})).status,400)
 const item=[...rows.values()][0].data
+assert(!Object.hasOwn(item,'estado'))
+assert.equal((await enviar({estado:'19'})).status,201)
 const m=await sharp(Buffer.from(item.foto,'base64')).metadata()
 assert(!m.exif&&m.width===1024&&m.format==='jpeg')
 const ctx={autorizar:async()=>false,listar:()=>[item,item],inventario:[],avisadas:new Set(),buscar:()=>item}
