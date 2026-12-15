@@ -81,3 +81,22 @@ test('elimina del mapa las piezas retiradas cuando el inventario confirmado qued
   assert.deepEqual([...archivos.keys()],['piezas/index.html','sitemap-piezas.xml']);
   assert.deepEqual(urls,['https://fotonas.tractopartes.com/piezas/']);
 });
+
+test('publica la galería del modelo coincidente con leyenda y sin tokens',()=>{
+  const modelKey='inyectores::c15::cat';
+  const pieza={...ficha('inyectores','Inyector C15'),modelKey};
+  const s={...stock,piezas:{...piezas,pza_5:pieza}};
+  const pub={...pieza,web:true};
+  const m={[modelKey]:{media:actual.media}};
+  const {archivos,grupos}=generar(s,{pza_5:pub},m);
+  const g=grupos.find(x=>x.deModelo);
+  assert.equal(g.fotos.length,1);
+  assert.match(archivos.get(g.ruta.slice(1)+'index.html'),/Foto de referencia del modelo/);
+  assert.match(archivos.get('sitemap-piezas.xml'),/foto\.jpeg/);
+  assert.doesNotMatch([...archivos.values()].join(''),/PRUEBA/);
+  for(const x of [{web:false},{modelKey:'otro'},{titulo:'anterior'},{familia:'otra'}]){
+    assert(!agrupar(s,{pza_5:{...pub,...x}},m).some(g=>g.imagen));
+  }
+  assert(!agrupar(s,{pza_5:pub},m,new Set()).some(g=>g.imagen));
+  assert(!agrupar(s,{pza_5:{...pub,media:actual.media}},m).some(g=>g.deModelo));
+});

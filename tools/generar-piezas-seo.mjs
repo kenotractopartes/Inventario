@@ -85,7 +85,7 @@ function foto(ficha, pieza) {
   return '';
 }
 
-export function agrupar(stock, fichas) {
+export function agrupar(stock, fichas, modelos={}, validas=null) {
   if (!Stock.valido(stock) || (stock.detalles && stock.detalles.revision !== stock.revision) ||
       (stock.total > 0 && (!stock.detalles?.porPieza || !fichas || typeof fichas !== 'object' || Array.isArray(fichas)))) {
     throw Error('El patio no tiene una revisión pública completa.');
@@ -104,7 +104,15 @@ export function agrupar(stock, fichas) {
     const hash = createHash('sha256').update(clave).digest('hex').slice(0,12);
     const ruta = base+slug(familia.id)+'/'+slug(titulo)+'-'+hash+'/';
     const ficha=fichas[id];
-    const imagenes=[...new Set((Array.isArray(ficha?.media)?ficha.media:[]).map(m=>foto({...ficha,media:[m]},pieza)).filter(Boolean))].slice(0,4);
+    // No inferir modelos por nombre. Se exige la misma clave en las dos proyecciones públicas.
+    const key=pieza.modelKey;
+    const comun=typeof key==='string' && key.startsWith(pieza.familia+'::') && key===ficha?.modelKey
+      && Object.hasOwn(modelos,key) ? modelos[key]?.media : null;
+    const lista=media=>[...new Set((Array.isArray(media)?media:[])
+      .map(m=>foto({...ficha,media:[m]},pieza)).filter(url=>url && (!validas || validas.has(url))))].slice(0,4);
+    const propias=lista(ficha?.media);
+    const deModelo=!propias.length;
+    const imagenes=deModelo?lista(comun):propias;
     const imagen=imagenes[0];
     const grupo = grupos.get(clave) || {familia,titulo,ruta,unidad:id,imagen:'',especificaciones:new Map(),unidades:0};
     grupo.unidades++;
@@ -113,7 +121,8 @@ export function agrupar(stock, fichas) {
       if (!grupo.especificaciones.has(campo)) grupo.especificaciones.set(campo,new Map());
       grupo.especificaciones.get(campo).set(norm(valor),valor);
     }
-    if (!grupo.imagen && imagen) {
+    if (imagen && (!grupo.imagen || (grupo.deModelo && !deModelo))) {
+      grupo.deModelo=deModelo;
       grupo.imagen=imagen; grupo.fotos=imagenes;
       grupo.unidad=id;
     }
@@ -203,14 +212,14 @@ function ficha(g, relacionados) {
   const catalogo=sitio+'/catalogo.html?pieza='+encodeURIComponent(unidad)+'#'+encodeURIComponent(familia.id);
   const visual=imagen||referencias[familia.nombre];
   const descripcion=`${rotulo(g)}. Envíos desde Monterrey a todo México. Cotiza con ${negocio}.`;
-  const mensaje=`Hola, quiero cotizar ${titulo}.${imagen?'':' ¿Me pueden mandar fotos?'}\n${sitio+ruta}\n\nOrigen: página web de Tractopartes Magaña`;
+  const mensaje=`Hola, quiero cotizar ${titulo}.${imagen && !g.deModelo?'':' ¿Me pueden mandar fotos?'}\n${sitio+ruta}\n\nOrigen: página web de Tractopartes Magaña`;
   const jerarquia=[['Catálogo',sitio+base],[familia.nombre,sitio+famRuta],[titulo,sitio+ruta]];
   return layout({titulo:rotulo(g)+' · Envíos a todo México | '+negocio, descripcion, ruta, imagen, medir:true,
     datos:{'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:jerarquia.map(([name,item],i)=>
       ({'@type':'ListItem',position:i+1,name,item}))},
     cuerpo:enlacesJerarquia(jerarquia.slice(0,-1))+`<article class="ficha">
 <figure>${visual?'<button aria-label="Ampliar imagen"><img src="'+esc(visual)+'" alt="'+esc(imagen?titulo:'Referencia de '+familia.nombre)+'" fetchpriority="high"></button>':''}
-<figcaption>${imagen?(g.unidades>1?'Foto de un ejemplar':'Foto de inventario'):visual?'Referencia de la familia · Pide una foto de la pieza a ventas':'Solicita fotos de la pieza al cotizar'}</figcaption>
+<figcaption>${imagen?(g.deModelo?'Foto de referencia del modelo':g.unidades>1?'Foto de un ejemplar':'Foto de inventario'):visual?'Referencia de la familia · Pide una foto de la pieza a ventas':'Solicita fotos de la pieza al cotizar'}</figcaption>
 ${(g.fotos||[]).slice(1).map((f,i)=>'<a href="'+esc(f)+'" target="_blank" rel="noopener"><img style="width:72px;height:72px;object-fit:contain" loading="lazy" src="'+esc(f)+'" alt="'+esc(titulo)+' · Vista '+(i+2)+'"></a>').join('')}</figure>
 <div><div class="tag">${esc(familia.nombre)}</div><h1>${esc(titulo)}</h1>
 ${g.unidades>1?'<p>Especificaciones registradas para este modelo.</p>':''}
@@ -225,8 +234,8 @@ ${variante(titulo)!==titulo?'<p>Otra forma de buscar esta pieza · '+esc(variant
 ${relacionados.length?'<section class="more"><h2>Más en '+esc(familia.nombre)+'</h2><ul class="lista grid">'+relacionados.map(g=>'<li><a href="'+esc(g.ruta)+'">'+esc(g.titulo)+'</a></li>').join('')+'</ul></section>':''}`});
 }
 
-export function generar(stock, fichas) {
-  const grupos=agrupar(stock,fichas);
+export function generar(stock, fichas, modelos={}, validas=null) {
+  const grupos=agrupar(stock,fichas,modelos,validas);
   const archivos = new Map();
   const urls=[sitio+base];
   const porFamilia=Stock.familias.map(f=>({f,grupos:grupos.filter(g=>g.familia===f)})).filter(r=>r.grupos.length);
@@ -297,9 +306,10 @@ async function leer(ruta) {
 }
 async function corte() {
   for(let intento=0;intento<3;intento++) {
-    const [stock,fichas] = await Promise.all([leer('catalogo_disponible'),leer('fichas_publicas')]);
+    const [stock,fichas,modelos] = await Promise.all([leer('catalogo_disponible'),leer('fichas_publicas'),leer('media_modelo')]);
+    if (!modelos || typeof modelos!=='object' || Array.isArray(modelos)) throw Error('No se pudo leer la galería por modelo.');
     const revision = await leer('inventario_patio/_ts');
-    if (stock?.revision === revision && (stock.total === 0 || stock.detalles?.revision === revision)) return {stock,fichas};
+    if (stock?.revision === revision && (stock.total === 0 || stock.detalles?.revision === revision)) return {stock,fichas,modelos};
   }
   throw Error('El catálogo sigue actualizándose. Se conserva el corte anterior.');
 }
@@ -332,9 +342,9 @@ async function aplicar(raiz, archivos) {
 }
 async function main(){
   const raiz = fileURLToPath(new URL('..',import.meta.url));
-  const {stock,fichas}=await corte();
+  const {stock,fichas,modelos}=await corte();
   // Solo se solicita la URL pública normalizada de las fotos ya seleccionadas.
-  const pendientes=[...new Set(agrupar(stock,fichas).flatMap(g=>g.fotos||[]))];
+  const pendientes=[...new Set(agrupar(stock,fichas,modelos).flatMap(g=>g.fotos||[]))];
   const validas=new Set();
   await Promise.all(Array.from({length:8},async()=>{
     while(pendientes.length){
@@ -344,11 +354,8 @@ async function main(){
       else if(![403,404,410].includes(r.status))throw Error('No se pudo verificar el servicio de fotos');
     }
   }));
-  for(const [id,f] of Object.entries(fichas||{})){
-    if(!Array.isArray(f?.media)||!stock.piezas?.[id])continue;
-    f.media=f.media.filter(m=>validas.has(foto({...f,media:[m]},stock.piezas[id])));
-  }
-  const {archivos,grupos,porFamilia}=generar(stock,fichas);
+  const {archivos,grupos,porFamilia}=generar(stock,fichas,modelos,validas);
+  console.log({individuales:grupos.filter(g=>g.imagen&&!g.deModelo).length,compartidas:grupos.filter(g=>g.deModelo).length,imagenesVerificadas:validas.size});
   if(!grupos.length)archivos.set('piezas/buscar.js','const data=[];\n'+buscador.trimEnd()+'\n');
   await aplicar(raiz,archivos);
   console.log(JSON.stringify({unidades:stock.total,unidadesIdentificadas:grupos.reduce((n,g)=>n+g.unidades,0),revision:stock.revision,modelos:grupos.length,familias:porFamilia.length,
