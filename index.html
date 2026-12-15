@@ -880,6 +880,7 @@ html[data-inv-tema] #view-buscar h2,html[data-inv-tema] #view-camiones h3,html[d
   <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end;">
     <button class="btn-hdr" type="button" data-inv-ordenar-barra hidden title="Ordenar accesos de la barra" aria-label="Ordenar accesos de la barra">⇅</button>
     <div id="sync-estado" style="font-size:12px; color:var(--inv-fg-e8e2d5,#e8e2d5); font-family:Arial,sans-serif; font-weight:600; white-space:nowrap;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--inv-bg-c9a24b,#c9a24b);margin-right:6px;"></span>Conectando…</div>
+    <button type="button" hidden id="cerrar-patio" style="background:#edf5f2;color:#16453c;border:1px solid #a9c6bd;border-radius:9px;padding:9px 11px;cursor:pointer;font:600 13px Arial;overflow-wrap:anywhere">Cerrar sesión</button>
     <div id="modo-badge" style="background:var(--inv-bg-fff,#fff); padding:3px 10px; border-radius:2px;"></div>
     <!-- 🫏 EL BURRITO FELIZ — el menú de los mariscos que siempre piden,
          a la mano y sin buscarlo en WhatsApp. Y de paso, un rato de risa
@@ -957,7 +958,7 @@ html[data-inv-tema] #view-buscar h2,html[data-inv-tema] #view-camiones h3,html[d
   </div>
   <noscript>Activa JavaScript para abrir el inventario.</noscript>
   <div id="lock-fields" style="display:none;width:100%;max-width:320px;">
-    <input type="email" id="lock-email" placeholder="Correo" autocomplete="username" value="raultractopartes@gmail.com" style="width:100%;padding:13px;font-size:16px;border:none;border-radius:6px;font-family:Arial,sans-serif;text-align:center;margin-bottom:10px;">
+    <input type="email" id="lock-email" placeholder="Correo" autocomplete="username" style="width:100%;padding:13px;font-size:16px;border:none;border-radius:6px;font-family:Arial,sans-serif;text-align:center;margin-bottom:10px;">
     <input type="password" id="lock-input" placeholder="Contraseña" autocomplete="current-password" style="width:100%;padding:14px;font-size:17px;border:none;border-radius:6px;font-family:Arial,sans-serif;text-align:center;" onkeydown="if(event.key==='Enter')desbloquearAcceso()">
     <button onclick="desbloquearAcceso()" style="width:100%;margin-top:12px;padding:14px;font-size:16px;font-weight:700;background:var(--inv-bg-b03a2e,#b03a2e);color:var(--inv-fg-fff,#fff);border:none;border-radius:6px;cursor:pointer;font-family:Arial,sans-serif;">Entrar</button>
     <div id="lock-msg" style="color:var(--inv-fg-e79,#e79); font-size:13px; margin-top:10px; min-height:16px; font-family:Arial,sans-serif;"></div>
@@ -11027,6 +11028,40 @@ function importJSONold(event) {
 // ── Candado de acceso: LOGIN REAL (Firebase Auth, base inventario-julio-26) ──
 // La app default se inicia YA (para el estatus compartido, que sigue abierto),
 // pero la conexión al inventario (initFirebase) espera a que haya sesión.
+var cuentaPatioUid=null, saliendoPatio=false;
+function pintarCuentaPatio(user){
+  const salir=document.getElementById('cerrar-patio');
+  if(!salir)return;
+  salir.hidden=!user;
+  if(!user)return;
+  const correo=user.email||'';
+  const nombre=({'raultractopartes@gmail.com':'Raúl','irvintractopartes@gmail.com':'Irvin','kenotractopartes@gmail.com':'Eugenio'})[correo.toLowerCase()]||correo||'Mi cuenta';
+  salir.textContent=nombre+' · Cerrar sesión';
+  salir.title=correo;
+  salir.onclick=async function(){
+    if(saliendoPatio)return;
+    if(_invSync.pendiente || _invSync.ocupado || _invSync.recuperando){
+      alert('Hay cambios pendientes. Espera a que aparezca Sincronizado antes de salir.');
+      return;
+    }
+    if(!confirm('¿Cerrar la sesión de '+nombre+' en este navegador? Guarda primero cualquier formulario abierto.'))return;
+    saliendoPatio=true;
+    salir.disabled=true;
+    try{
+      localStorage.removeItem(MODO_KEY);
+      aplicarModo();
+      const maura=firebase.apps.find(app=>app.name==='maura');
+      if(maura)await maura.auth().signOut();
+      await firebase.auth().signOut();
+      location.reload();
+    }catch(e){
+      saliendoPatio=false;
+      salir.disabled=false;
+      alert('No se pudo completar la salida. Vuelve a intentarlo.');
+    }
+  };
+}
+
 var _authGateListo = false;
 function initAuthGate(){
   if(typeof firebase === 'undefined' || !firebase.auth){
@@ -11038,13 +11073,22 @@ function initAuthGate(){
     var auth = firebase.auth();
     try { auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL); } catch(e){}
     auth.onAuthStateChanged(function(user){
+      if(typeof pintarCuentaPatio==='function'){
+        if(cuentaPatioUid && cuentaPatioUid!==user?.uid){
+          mostrarEstadoAcceso('pending');
+          if(!saliendoPatio)location.reload();
+          return;
+        }
+        cuentaPatioUid=user?.uid||null;
+        pintarCuentaPatio(user);
+      }
       if(user){
         if(typeof aplicarModo==='function') aplicarModo();
         mostrarEstadoAcceso('ready');
         if(!_authGateListo){ _authGateListo = true; try { initFirebase(); } catch(e){ console.warn('initFirebase:', e); } }
       } else {
         mostrarEstadoAcceso('login');
-        var p=document.getElementById('lock-input');
+        var p=document.getElementById('lock-email')||document.getElementById('lock-input');
         if(p) setTimeout(function(){ if(_authVistaEstado==='login') p.focus(); },120);
       }
     },function(){
@@ -11063,7 +11107,7 @@ window.desbloquearAcceso = function(){
   firebase.auth().signInWithEmailAndPassword(em, pw).then(function(){
     if(msg) msg.textContent='';
     // De paso, deja lista la pestaña de Ventas de Maura (mismo correo/contraseña).
-    if(typeof window.mauraLoginCon === 'function'){ try { window.mauraLoginCon(em, pw); } catch(e){} }
+    if(!sesionIrvin() && typeof window.mauraLoginCon === 'function'){ try { window.mauraLoginCon(em, pw); } catch(e){} }
   }).catch(function(e){
     var c=(e && e.code) || '';
     if(msg) msg.textContent = (c.indexOf('wrong-password')>=0 || c.indexOf('invalid-cred')>=0 || c.indexOf('user-not-found')>=0)
@@ -12093,7 +12137,7 @@ body[data-seccion="estatus"] .barra-seccion-sticky{display:none !important}
         '<div class="mv-login">'+
           '<h3>💵 Ventas de Maura</h3>'+
           '<p>Entra una sola vez con tu cuenta. Después ya no te la vuelve a pedir en este aparato.</p>'+
-          '<input id="mv-email" type="email" autocomplete="username" placeholder="Correo" value="raultractopartes@gmail.com">'+
+          '<input id="mv-email" type="email" autocomplete="username" placeholder="Correo">'+
           '<input id="mv-pass" type="password" autocomplete="current-password" placeholder="Contraseña">'+
           '<button onclick="mauraLogin()">Entrar</button>'+
           '<div class="mv-msg" id="mv-login-msg">'+esc(mError||'')+'</div>'+
