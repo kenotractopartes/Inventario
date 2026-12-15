@@ -1,4 +1,4 @@
-function formulario(contenedor,busqueda,guardar,privacidad){
+function formulario(contenedor,guardar,privacidad){
  if(typeof guardar!=='function'||privacidad!=='/web/privacidad-piezas.html')throw Error('Falta configurar recepción y aviso')
  const shadow=contenedor.attachShadow({mode:'open'})
  shadow.innerHTML=`<style>
@@ -15,7 +15,7 @@ function formulario(contenedor,busqueda,guardar,privacidad){
  [hidden]{display:none!important}img{max-width:100%;max-height:145px;border-radius:10px}
  </style><details open><summary>Solicita tu pieza</summary>
  <form><p>Envíanos tu solicitud a cualquier hora. Te contactaremos por WhatsApp para confirmar disponibilidad.</p>
- <label>¿Qué pieza buscas?<input required minlength="3" maxlength="180" placeholder="Ej. corte International ProStar 2016"></label>
+ <label>¿Qué pieza buscas?<input autocomplete="off" required minlength="3" maxlength="180" placeholder="Describe la pieza que necesitas"></label>
  <label>WhatsApp a 10 dígitos<input type="tel" autocomplete="tel-national" required inputmode="tel" maxlength="18" placeholder="Ej. 81 1234 5678"></label>
  <strong>Foto de la pieza</strong> · Opcional
  <p>Evita personas, placas y documentos.</p>
@@ -29,7 +29,6 @@ function formulario(contenedor,busqueda,guardar,privacidad){
  const get=s=>shadow.querySelector(s),form=get('form'),button=get('[type=submit]'),out=get('output')
  const [pieza,tel,camara,galeria,acepto]=shadow.querySelectorAll('input')
  get('a').href=privacidad
- pieza.value=String(busqueda||'').slice(0,180)
  const vista=get('img'),quitar=get('#quitar')
  let archivo,procesando=false
  get('#tomar').onclick=()=>camara.click()
@@ -88,12 +87,7 @@ async function enviar(datos,archivo,signal){
  if(r.status!==201)throw Error()
  return (await r.json()).folio
 }
-formulario(host,'',enviar,'/web/privacidad-piezas.html')
+formulario(host,enviar,'/web/privacidad-piezas.html')
 const raiz=host.shadowRoot
 raiz.querySelector('details').open=true
 raiz.querySelector('summary').onclick=e=>e.preventDefault()
-addEventListener('message',e=>{
- if(e.source!==parent||!['https://tractopartes.com','https://www.tractopartes.com','https://fotonas.tractopartes.com'].includes(e.origin)||typeof e.data?.piezaTma!=='string')return
- const input=raiz.querySelector('input')
- if(!input.value)input.value=e.data.piezaTma.slice(0,180)
-},{once:true})
