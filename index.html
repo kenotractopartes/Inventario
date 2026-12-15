@@ -2256,9 +2256,12 @@ const EDITOR_PIN = '7391';                            // PIN para activar modo E
 const EDITOR_KEY = 'tpm-editor-2026-k7x9m3';          // llave secreta que valida Firebase (reglas)
 const MODO_KEY = 'tpm_modo';                          // localStorage: 'editor' | 'ver'
 
-function esEditor() { return localStorage.getItem(MODO_KEY) === 'editor'; }
+function esCuentaIrvin(u){return u?.uid === 'oiRWRZz1RQNvgL7QuKV2H4XLBM82'}
+function sesionIrvin(){return typeof firebase!=='undefined' && firebase.apps?.length && esCuentaIrvin(firebase.auth().currentUser)}
+function esEditor() { return !sesionIrvin() && localStorage.getItem(MODO_KEY) === 'editor'; }
 
 function pedirPinEditor() {
+  if(sesionIrvin())return;
   const pin = prompt('Ingresa el PIN de editor:');
   if (pin === null) return;
   if (pin === EDITOR_PIN) {
@@ -2284,6 +2287,7 @@ function aplicarModo() {
   document.body.classList.toggle('modo-ver', !esEditor());
   const badge = document.getElementById('modo-badge');
   if (badge) {
+    if(sesionIrvin()){badge.textContent='Irvin · Solo consulta';return;}
     if (esEditor()) {
       badge.innerHTML = `<span style="color:var(--inv-fg-2e7d46,#2e7d46);font-weight:700;">✎ Editor</span> · <a href="#" onclick="salirModoEditor();return false;" style="color:var(--inv-fg-b03a2e,#b03a2e);text-decoration:underline;font-size:11px;">salir</a>`;
     } else {
@@ -11035,6 +11039,7 @@ function initAuthGate(){
     try { auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL); } catch(e){}
     auth.onAuthStateChanged(function(user){
       if(user){
+        if(typeof aplicarModo==='function') aplicarModo();
         mostrarEstadoAcceso('ready');
         if(!_authGateListo){ _authGateListo = true; try { initFirebase(); } catch(e){ console.warn('initFirebase:', e); } }
       } else {
@@ -16267,6 +16272,7 @@ var SAL_HIST = [{"p":"ALAMBRE","f":"2026-05-18","m":100.0,"t":"2 KILO ALAMBRE RE
 })();
 </script>
 
+<script defer src="/web/seguimientos.js"></script>
 <script defer src="/web/bandeja-piezas.js"></script>
 </body>
 </html>
