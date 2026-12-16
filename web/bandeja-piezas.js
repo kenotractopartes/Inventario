@@ -15,7 +15,7 @@ function candidatos(pieza,items){
  auth.onAuthStateChanged(user=>{
   detener()
   if(!user)return
-  let activo=true,ocupado=false,stock=null,conectado=false,autorizado=false,fallo=false
+  let activo=true,ocupado=false,stock=null,conectado=false,autorizado=false,fallo=false,puedeCerrar=false
   const vigente=()=>activo&&auth.currentUser?.uid===user.uid
   const salidas=document.querySelector('body>nav button[data-view="salidas"]')
   const vista=document.getElementById('view-salidas')
@@ -118,7 +118,7 @@ function candidatos(pieza,items){
       }))
      }catch{contacto.textContent='No se pudo consultar el contacto.'}
     }),contacto)
-    if(x.situacion==='pendiente')situacion.append(boton('Marcar atendida',async()=>{
+    if(puedeCerrar&&x.situacion==='pendiente')situacion.append(boton('Marcar atendida',async()=>{
      if(!confirm('¿Quitar esta solicitud de pendientes? El registro se conserva.'))return
      try{await api('cerrar',{clave:x.clave});x.situacion='cerrada';pintar()}catch{aviso.textContent='No se pudo confirmar el cambio.'}
     }))
@@ -131,6 +131,7 @@ function candidatos(pieza,items){
     let mas
     for(let i=0;i<5;i++){
      const r=await api('lista',{conocidas:[...datos.values()].map(x=>x.etag)})
+     puedeCerrar=r.puedeCerrar===true || (r.puedeCerrar===undefined&&typeof esCuentaIrvin==="function"&&!esCuentaIrvin(user))
      const vigentes=new Set(r.vigentes)
      for(const k of datos.keys())if(!vigentes.has(k))datos.delete(k)
      for(const f of r.fichas)datos.set(f.clave,f)

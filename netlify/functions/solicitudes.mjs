@@ -5,14 +5,18 @@ const roles=new Set(["a1279afb06667ba1f5b599498c76301655de6aeca8b06ec62915e02eac
 const patio='https://fotonas.tractopartes.com'
 const origenes=[patio,'https://tractopartes.com','https://www.tractopartes.com']
 export const config={rateLimit:{windowLimit:18,windowSize:60,aggregateBy:['ip']}}
-async function autorizado(req){
+const consultaIrvin='0679d8d6e13d1f0318df026481b1f2598e82df665594b039a24986ab3bf67610'
+async function permiso(req){
  const token=req.headers.get('authorization')?.match(/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/)?.[1]
  if(!token||token.length>4096||!process.env.FIREBASE_API_KEY)return false
  const res=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+encodeURIComponent(process.env.FIREBASE_API_KEY),{
  method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token}),redirect:'error',signal:AbortSignal.timeout(5000)})
  if(!res.ok)return false
  const user=(await res.json()).users?.[0]
- return !!user?.localId&&!user.disabled&&roles.has(createHash('sha256').update(user.localId).digest('hex'))
+ if(!user?.localId||user.disabled)return false
+ const id=createHash('sha256').update(user.localId).digest('hex')
+ if(roles.has(id))return 'gestion'
+ return id===consultaIrvin?'consulta':false
 }
 export default async function handler(req,ctx){
  const origen=req.headers.get('origin')
@@ -27,8 +31,10 @@ export default async function handler(req,ctx){
    const r=await recibir(req,{store,admitir:async()=>!!ctx.ip})
    return fin(r.status,await r.json())
   }
-  if(origen!==patio||!await autorizado(req))return fin(403)
+  const acceso=origen===patio&&await permiso(req)
+  if(!acceso)return fin(403)
   const {accion,clave,conocidas=[]}=await req.json()
+  if(acceso==='consulta'&&!['lista','ficha','contacto'].includes(accion))return fin(403)
   if(accion==='lista'){
    const {blobs}=await store.list({prefix:'solicitudes/'})
    if(!Array.isArray(conocidas)||conocidas.length>10000)return fin(400)
@@ -40,7 +46,7 @@ export default async function handler(req,ctx){
     const {pieza,folio,fecha,estado,situacion}=row.data
     return {clave:b.key.slice(12),etag:b.etag||row.etag,pieza,folio,fecha,estado,situacion}
    }))
-   return fin(200,{fichas,mas:faltan.length>24,vigentes:claves.map(b=>b.key.slice(12))})
+   return fin(200,{puedeCerrar:acceso==='gestion',fichas,mas:faltan.length>24,vigentes:claves.map(b=>b.key.slice(12))})
   }
   if(!['ficha','contacto','cerrar'].includes(accion)||typeof clave!=='string'||!(/^[a-f0-9]{64}$/).test(clave))return fin(400)
   const key='solicitudes/'+clave
