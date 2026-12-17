@@ -274,7 +274,7 @@ function mostrarFila(r,fila,abierto,clave){
  const abrir=otros.some(o=>[clave(o),'resumen:'+clave(o)].includes(abierto))
  return fila(r)+'<details class="otros"'+(abrir?' open':'')+'><summary>Otros asuntos de este chat ('+otros.length+')</summary>'+otros.map(fila).join('')+'</details>'
 }
-async function montarMesa(raiz,auth,db,signal,lector){
+async function montarMesa(raiz,auth,db,signal,lector,contar,soloCuenta=false){
 const control=new AbortController();raiz.innerHTML="<div id=\"tma-oportunidades\"><div class=\"tma mesa\" aria-label=\"Mesa de ventas\"></div></div>\n<style>\n.tma{color-scheme:light dark;--ink:light-dark(#153c36,#eaf6ef);--papel:light-dark(#fff,#1b302e);--bg:light-dark(#f6f6ef,#112321);--line:light-dark(#d9e1db,#425854);--sub:light-dark(#536962,#b2cac2);font:14px/1.4 -apple-system,BlinkMacSystemFont,Arial,sans-serif;color:var(--ink);background:var(--bg);border-radius:14px;overflow:hidden;container-type:inline-size;min-height:755px}\n.tma *{box-sizing:border-box;overflow-wrap:anywhere;min-width:0}\n.tma .brand,.tma .top,.tma .actions,.tma .tabs,.tma .notice{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}\n.tma .brand{background:light-dark(#123f39,#0b3731);color:#fff;padding:17px 4%;font-size:12px;font-weight:750;letter-spacing:1px}\n.tma .brand span{color:#ffe3a9;font-weight:500;letter-spacing:0}\n.tma .main{padding:22px 3%}\n.tma h2,.tma h3{font-weight:700;line-height:1.15;font-family:inherit;font-size:24px;letter-spacing:-.7px;margin:0;color:inherit}\n.tma h3{font-size:16px;letter-spacing:0;margin:12px 0}\n.tma small{display:block;font-size:12px;color:var(--sub);margin-top:5px}\n.tma button,.tma select,.tma input{font:inherit;color:inherit;background:var(--papel);border:1px solid var(--line);border-radius:8px;padding:9px 11px;max-width:100%}\n.tma label{font-size:13px}\n.tma .tabs{justify-content:flex-start;margin:20px 0 12px;gap:6px}\n.tma .tabs button{font-size:13px}\n.tma button.sel,.tma button.wa{background:light-dark(#10634c,#12604b);color:white;font-weight:650;border-color:transparent}\n.tma button:hover{box-shadow:inset 0 0 0 1px currentColor}\n.tma button.link{background:transparent;border:none;text-decoration:underline;text-underline-offset:3px}\n.tma input{width:100%;margin-bottom:14px}\n.tma .item,.tma .tit{display:grid;align-items:center;gap:12px;grid-template-columns:1fr 1.1fr 1.18fr 1.12fr;padding:var(--gap)}\n.tma article{background:var(--papel);border-bottom:1px solid var(--line)}\n.tma .tit{color:var(--sub);font-size:12px;font-weight:600;padding-block:8px}\n.tma strong,.tma b{font-size:15px;display:block}\n.tma .mot{font-weight:600;display:inline-block;font-size:13px;border-radius:6px;padding:5px 8px;color:light-dark(#805318,#ffda92);background:light-dark(#fff1d7,#523b1a)}\n.tma .equipo{color:light-dark(#204e90,#c0ddff);background:light-dark(#e8f2ff,#183c5f)}\n.tma .venta,.tma .notice,.tma .tienda{background:light-dark(#ddf4e9,#214b40);color:var(--ink)}\n.tma .notice{padding:10px;margin-bottom:10px}\n.tma .actions{font-size:12px;justify-content:flex-start;gap:2px}\n.tma .actions button{padding:8px}\n.tma .mesa{margin:0}\n.tma .hist{display:grid;gap:7px;padding:12px;background:var(--bg)}\n.tma .hist>div{justify-self:start;border:1px solid var(--line);padding:7px 12px;border-radius:12px;max-width:90%}\n.tma .hist .tienda{justify-self:end}\n.tma .hist small{margin:0 0 2px}\n.tma .item,.tma .tit{grid-template-columns:1fr 1.1fr 1.2fr 214px 76px}\n.tma .llegada{background:light-dark(#e2f4ef,#12483f);color:light-dark(#075741,#91eed4)}\n.tma .tools{display:flex;align-items:center;justify-content:flex-end}\n.tma .tools button{border:none;background:transparent;width:38px;height:40px;padding:0;font-size:17px}\n.tma .tools .x{color:light-dark(#c6172a,#ff8790);font:25px/1 Arial}\n.tma .tools .x:hover{background:light-dark(#fff1f2,#4a242a)}\n.tma .bar{display:flex;gap:6px;align-items:center;margin-bottom:12px;flex-wrap:wrap}\n.tma .bar input{margin:0;flex:1 1 180px}\n.tma .bar button{font-size:13px}\n.tma .pop{position:fixed;z-index:20;background:var(--papel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 8px 32px #0003;width:min(245px,92vw);max-height:90vh;overflow:auto}\n.tma .pop button{display:block;text-align:left;width:100%;border:none;padding:11px}\n.tma .pop small{padding:5px 11px 8px}\n.tma .pop button:hover{background:var(--bg)}\n.tma .notice{border-radius:10px}\n.tma .demo{margin-top:22px;border-top:1px solid var(--line);padding:13px 0;color:var(--sub);font-size:13px}\n.tma .demo button{margin:6px 0 0 8px}\n.tma .empty{padding:35px;text-align:center;color:var(--sub)}\n.tma article:hover{outline:1px solid var(--line)}\n@container(max-width:940px){.tma .tit{display:none}.tma .item{grid-template-columns:1fr 1fr;padding-right:92px;position:relative}.tma .tools{position:absolute;right:6px;top:6px}.tma .tabs button{flex:auto}}\n@container(max-width:620px){.tma .item{grid-template-columns:1fr;padding:14px;gap:10px}.tma .item>div:first-child{padding-right:85px}.tma .actions{font-size:13px}.tma button,.tma select,.tma .actions button{min-height:44px}.tma input,.tma select{font-size:16px}.tma h2{font-size:21px}.tma .main{padding-top:14px}.tma .tabs{margin-top:10px}.tma article{margin-bottom:8px;border-radius:10px}}\n</style>\n<style>\n.tma .resumen{margin:0 12px 14px;padding:18px;border:1px solid var(--line);border-radius:13px;background:var(--bg);line-height:1.5}\n.tma .rhead{display:flex;justify-content:space-between;align-items:center;gap:6px}\n.tma .rhead small{font-size:11px;font-weight:700;letter-spacing:1.2px}\n.tma .rhead h3{font-size:21px;margin:5px 0 12px}\n.tma .datos{display:grid;grid-template-columns:1.25fr 1fr .8fr;gap:8px}\n.tma .dato{background:var(--papel);padding:13px;border-radius:9px;border:1px solid var(--line)}\n.tma .dato small:first-child{margin:0 0 5px}\n.tma .acuerdo,.tma .paso{margin:12px 0;padding:6px 12px}\n.tma .paso{background:light-dark(#dbf4e9,#18443a);border-left:3px solid #1b9b75;padding:12px;border-radius:5px}\n.tma .resumen summary{cursor:pointer;font-weight:600;font-size:13px}\n.tma .resumen strong{display:inline;font-size:13px}\n.tma .filtros{display:flex;flex-wrap:wrap;align-items:end;gap:8px}\n.tma .filtros input,.tma .filtros select{display:block;margin:4px 0 0;width:100%}\n.tma .filtros label{flex:1 1 135px}\n.tma .pop button[data-action=resumen]{color:light-dark(#095846,#92e7cf);font-weight:700}\n.tma .actions [data-action=resumen]{font-weight:600}\n@container(max-width:620px){.tma .datos{grid-template-columns:1fr}.tma .resumen{margin:0 6px 8px;padding:10px}.tma .rhead h3{font-size:18px}.tma .rhead{align-items:start}}\n</style>\n";
 raiz.querySelector('style').insertAdjacentHTML('afterend',"<style>:host{display:block;min-width:0}\n.tma{color-scheme:inherit;--ink:var(--inv-fg-17140f,#302c25);--papel:var(--inv-bg-fff,#fff);--line:var(--inv-line-d8d2c4,#d8d2c4);--bg:var(--inv-bg-faf8f3,#faf8f3);--sub:light-dark(#454f49,#d5dfe4);min-height:0;background:transparent;border-radius:0;font-family:inherit;overflow:visible}\n.tma .brand{display:none}\n.tma .main{padding:0}\n.tma h2{font:700 30px/1.25 Georgia,serif;letter-spacing:normal;padding-left:14px;border-left:4px solid var(--inv-line-b03a2e,#715634)}\n.tma .top small{font-size:14px;margin:7px 0 0 18px}\n.tma button{cursor:pointer}\n.tma .tabs button{font-weight:600;padding:11px 15px}\n.tma button.sel{background:#214e40}\n.tma .bar{margin-bottom:16px}\n.tma .tit,.tma .item,.tma .empty{border:1px solid var(--line);background:var(--papel)}\n.tma .tit{background:var(--bg);border-radius:12px 12px 0 0;color:var(--ink)}.tma input::placeholder{color:var(--sub);opacity:1}\n.tma .item{border-top:0}\n.tma .empty{border-radius:12px;padding:32px 16px}\n.tma .empty strong{display:block;color:var(--ink);font-size:16px;margin-bottom:6px}\n.tma .pop{z-index:99999}\n.tma .demo{font-size:13px}\n.tma .tabs button[data-key=llegada]:not(.sel).nueva{border-color:#39835c;background:#e3f4e9;color:#175139}\n@container(max-width:940px){.tma .item{border:1px solid var(--line);border-radius:10px;margin-bottom:10px}}\n@container(max-width:620px){.tma h2{font-size:24px}.tma .tabs button{padding:8px}.tma .top button{font-size:13px}}\n</style>")
 const reloj=()=>Date.now()
@@ -332,7 +332,7 @@ const detalle=r=>'<div class="hist">'+(r.origenSolicitud?small('Síntesis de la 
 function fila(r){
  const k=clave(r),l=r.tipo==='llegada',a=archivo.has(k)
  const personaHtml='<strong>'+esc(r.nombre)+'</strong>'+small(r.folio+' · '+(l||r.origenSolicitud?'Preguntó el '+formato(r.fecha):(r.tipo==='venta'?'Venta · '+edadMX(r.pagadaEn,reloj()):edadMX(fechaFila(r),reloj()))))
- const pieza='<b>'+esc(r.pieza)+'</b>'+small(r.origenSolicitud?(l?'Posible coincidencia · '+r.unidad:r.modelo?'Consulta sin surtir':'Confirmar modelo en WhatsApp'):l?r.ficha.marca+' · '+(r.ficha.motor||r.ficha.paso||r.ficha.terminacion||'')+' · '+r.unidad:r.tipo==='equipo'?'Pendiente del equipo':sintetizar(r,reloj()).dinero)
+ const pieza='<b>'+esc(r.pieza)+'</b>'+small(r.origenSolicitud?(l?'Posible coincidencia · '+r.unidad:r.referencia?'Referencia del cliente · Confirmar compatibilidad':r.modelo?'Consulta sin surtir':'Confirmar modelo en WhatsApp'):l?r.ficha.marca+' · '+(r.ficha.motor||r.ficha.paso||r.ficha.terminacion||'')+' · '+r.unidad:r.tipo==='equipo'?'Pendiente del equipo':sintetizar(r,reloj()).dinero)
  const motivo='<span class="mot '+r.tipo+'">'+esc(l?(r.origenSolicitud?'Revisar llegada · ':'Llegó el ')+formato(r.alta):r.motivo)+'</span>'+(l?small(r.resumen):'')+(a?small(archivo.get(k)):'')
  const acciones=btn('resumen',k,'Resumen','link')+btn('abrir',k,abierto===k?'Cerrar chat':'Ver chat','link')+(lector?'':a?btn('restaurar',k,'Restaurar'):r.tipo==='venta'?'':btn('whatsapp',k,r.ocupadoHasta>Date.now()?'En atención hasta '+new Date(r.ocupadoHasta).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'Contestar por WhatsApp ↗','wa'))
  const tools=btn('menu',k,'⋯','','Opciones de '+r.nombre)+(lector||a?'':btn('archivar',k,'×','x','Archivar a '+r.nombre))
@@ -421,8 +421,12 @@ el.onclick=async e=>{
      w.opener=null
      await api.tomar(k)
      if(fin||!actual||!filas.some(f=>clave(f)===k&&f.telefono===r.telefono&&f.telefonoVerificado===true)||archivo.has(k))throw Error()
-     w.location.replace('https://wa.me/'+r.telefono)
-     aviso='Contacto reservado diez minutos en la mesa. Comprueba la línea de WhatsApp. Sin envío automático.'
+     if(w.closed){aviso='Ventana cerrada. Vuelve a intentar abrir WhatsApp.'}
+     else{
+      const movil=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+      w.location.replace((movil?'https://wa.me/':'https://web.whatsapp.com/send?phone=')+r.telefono)
+      aviso='Reservado diez minutos. Verifica tu línea. Si no abre, busca +'+r.telefono+' en WhatsApp. Sin envío automático.'
+     }
     }catch{w?.close();aviso=w?'No se pudo reservar. Revisa si otro vendedor ya lo atiende.':'El navegador bloqueó la ventana.'}
     finally{pendiente=false}
    }
@@ -441,7 +445,7 @@ el.onclick=async e=>{
  if(actual&&!fin)render()
 }
 let reintento,archivo=new Map(),local=true,pendiente=false,actual=null,api=null,fin=false,stock=null,altas=null
-function escucharUI(obj,tipo,fn){obj.addEventListener(tipo,fn,{signal:control.signal})}
+function escucharUI(obj,tipo,fn){if(!soloCuenta)obj.addEventListener(tipo,fn,{signal:control.signal})}
 // Solo presentación de la línea autorizada. El chat y el teléfono original no cambian.
 function conCelular(r){
  if(r.telefonoVerificado!==true||!/^52[2-9][0-9]{9}$/.test(r.telefono||''))return r
@@ -452,7 +456,7 @@ function conCelular(r){
 }
 function refrescar(){
  if(fin)return
- if(!actual){abierto='';aviso='';el.textContent='Verificando sesión y conexión…';filas=[];archivo.clear();return}
+ if(!actual){contar(null);abierto='';aviso='';el.textContent='Verificando sesión y conexión…';filas=[];archivo.clear();return}
  persona=actual.linea==='Irvin'?'Irvin':'Raúl'
  archivo=new Map()
  const motivos={archivar:'Archivado',atendido:'Ya atendido',llamada:'Resuelto por llamada'}
@@ -466,7 +470,18 @@ function refrescar(){
   }
  }
  if(stock&&altas?.revision===stock.revision)filas.push(...recuperados(actual.casos.filter(c=>c.fuente!=='faltantes-v1'&&c.estado==='sinStock'&&Array.isArray(c.eventos)),stock,altas,persona))
- filas=filas.map(conCelular)
+ const todas=distribuir(filas,archivo,clave,()=>true)
+ contar(['pendientes','cliente','solicitada','llegada'].reduce((n,k)=>n+todas(k).length,0))
+ if(soloCuenta){
+  // Las solicitudes ya cuentan aunque pasen a Ya llegó. Solo el formato anterior requiere catálogo.
+  if(actual.casos.some(c=>c.estado==='sinStock'&&c.fuente!=='faltantes-v1'&&c.ficha))iniciarStock()
+  return
+ }
+ filas=filas.map(r=>{
+  const fila=conCelular(r)
+  if(!fila.origenSolicitud||!fila.referencia)return fila
+  return {...fila,grupo:fila.grupo||fila.pieza,pieza:fila.pieza+' · '+fila.referencia}
+ })
  render()
  if((!stock||altas?.revision!==stock.revision)&&el.querySelector('.main'))el.querySelector('.main').append('Ya llegó pendiente de verificar existencias.')
 }
@@ -483,18 +498,25 @@ function recibir(snap){
 }
 function cerrar(){
  if(fin)return
- fin=true;clearTimeout(reintento);api?.cerrar();control.abort();ref.off('value',recibir);fechas.off('value',recibirFechas);raiz.replaceChildren();actual=null;filas=[];archivo.clear()
+ contar(null);fin=true;clearTimeout(reintento);api?.cerrar();control.abort();ref.off('value',recibir);fechas.off('value',recibirFechas);raiz.replaceChildren();actual=null;filas=[];archivo.clear()
 }
-try{
- api=await conectarMesa(auth,db,v=>{actual=v;refrescar()},()=>{cerrar();raiz.textContent='Acceso interrumpido'})
- if(signal.aborted||fin){api.cerrar();cerrar();return}
- signal.addEventListener('abort',cerrar,{once:true})
+let iniciado=false
+function iniciarStock(){
+ if(iniciado||fin||signal.aborted||!api)return
+ iniciado=true
  fechas.on('value',recibirFechas,()=>{altas=null;refrescar()})
  function conectarStock(){
   if(fin)return
   ref.on('value',recibir,()=>{if(!fin){stock=null;refrescar();reintento=setTimeout(conectarStock,30000)}})
  }
  conectarStock()
+}
+try{
+ api=await conectarMesa(auth,db,v=>{actual=v;refrescar()},()=>{cerrar();raiz.textContent='Acceso interrumpido'})
+ if(signal.aborted||fin){api.cerrar();cerrar();return}
+ signal.addEventListener('abort',cerrar,{once:true})
+ if(soloCuenta)refrescar()
+ else iniciarStock()
  return cerrar
 }catch(e){cerrar();raiz.textContent='No hay acceso a esta línea';throw e}
 
@@ -858,7 +880,17 @@ auth.onAuthStateChanged(user=>{
  const ajuste=nodo('style','main:has(#view-seguimientos.active){max-width:none;width:100%;box-sizing:border-box}')
  document.head.append(ajuste)
  nav.after(b);base.after(panel)
- let active=true,ref=null,cb=null,control
+ let active=true,ref=null,cb=null,control,contador
+ const lector=!individual&&correo!=='raultractopartes@gmail.com'
+ const actualizar=signal=>n=>{
+  if(!signal.aborted&&active&&auth.currentUser?.uid===user.uid)b.textContent='💬 Seguimientos'+(n==null?'':' ('+n+')')
+ }
+ function contarFuera(){
+  contador?.abort()
+  contador=new AbortController()
+  const signal=contador.signal
+  montarMesa(nodo('div').attachShadow({mode:'open'}),auth,firebase.database(),signal,lector,actualizar(signal),true).catch(()=>actualizar(signal)(null))
+ }
  const valido=()=>active&&auth.currentUser?.uid===user.uid&&panel.classList.contains('active')
  function stop(){
   control?.abort()
@@ -875,8 +907,9 @@ auth.onAuthStateChanged(user=>{
   if(!practica){
    const root=host.attachShadow({mode:'open'})
    root.textContent='Conectando con la mesa…'
-   montarMesa(root,auth,firebase.database(),signal,!individual&&correo!=='raultractopartes@gmail.com').catch(()=>{})
-  }else montar(host,individual?'Irvin':'Compartida',practica,control)
+   contador?.abort()
+   montarMesa(root,auth,firebase.database(),signal,lector,actualizar(signal)).catch(()=>actualizar(signal)(null))
+  }else{contarFuera();montar(host,individual?'Irvin':'Compartida',practica,control)}
   host.addEventListener('alternar',()=>abrir(!practica),{signal})
   if(!individual||practica)return
   // Mantener la lectura privada existente. No pasar datos privados a la práctica.
@@ -897,8 +930,9 @@ auth.onAuthStateChanged(user=>{
   ref.on('value',cb,()=>{if(valido()&&!signal.aborted)legacy.replaceChildren(nodo('p','No se pudo comprobar el historial. Vuelve a abrir Seguimientos.'))})
  }
  b.onclick=()=>{if(active&&auth.currentUser?.uid===user.uid){showView('seguimientos');abrir(false)}}
- const obs=new MutationObserver(()=>{if(!panel.classList.contains('active'))stop()})
+ contarFuera()
+ const obs=new MutationObserver(()=>{if(active&&control&&!panel.classList.contains('active')){stop();control=null;contarFuera()}})
  obs.observe(panel,{attributes:true,attributeFilter:['class']})
- limpiar=()=>{active=false;obs.disconnect();stop();if(panel.classList.contains('active'))showView('camiones');panel.remove();ajuste.remove();b.remove();limpiar=()=>{}}
+ limpiar=()=>{active=false;obs.disconnect();contador?.abort();stop();if(panel.classList.contains('active'))showView('camiones');panel.remove();ajuste.remove();b.remove();limpiar=()=>{}}
 })
 })()
