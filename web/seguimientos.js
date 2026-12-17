@@ -283,6 +283,12 @@ tarjetas(raiz)
 const el=raiz.querySelector('.mesa')
 const estilo=document.createElement('style')
 estilo.textContent='.tma .demanda{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 18px}.tma .demanda small{width:100%;margin-bottom:4px}.tma .demanda button{font-size:13px;padding:7px 11px;white-space:normal;overflow-wrap:anywhere}.tma .tabs{flex-wrap:wrap}.tma .mot.solicitada{background:#fff1cf;color:#674100}'
+estilo.textContent+=`
+.tma .celular{font-size:16px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tma .fecha-consulta{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;width:fit-content;max-width:100%;margin-top:7px;padding:4px 9px;border-radius:6px;background:#d9f3ec;color:#075344;font-size:13px;font-weight:600;line-height:1.35}
+.tma .fecha-consulta time{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+:host-context([data-inv-oscuro="true"]) .tma .fecha-consulta{background:#13483e;color:#bfffea}
+`
 raiz.append(estilo)
 let persona='Irvin',categoria='pendientes',abierto='',aviso='',q='',extra=false,filas=[]
 const formato=t=>new Date(t).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric',timeZone:'America/Monterrey'})
@@ -331,7 +337,14 @@ const normal=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
 const detalle=r=>'<div class="hist">'+(r.origenSolicitud?small('Síntesis de la consulta · Abre WhatsApp para ver la conversación original.'):'')+r.eventos.map(e=>'<div class="'+(e.de==='cliente'?'cliente':'tienda')+'">'+small(e.de==='cliente'?r.nombre:r.vendedor)+esc(e.texto)+'</div>').join('')+(r.tipo==='llegada'?small('Revisar compatibilidad antes de ofrecer · '+r.unidad+' · '+r.ficha.marca+' · '+(r.ficha.motor||r.ficha.paso||r.ficha.terminacion||'')):'')+'</div>'
 function fila(r){
  const k=clave(r),l=r.tipo==='llegada',a=archivo.has(k)
- const personaHtml='<strong>'+esc(r.nombre)+'</strong>'+small(r.folio+' · '+(l||r.origenSolicitud?'Preguntó el '+formato(r.fecha):(r.tipo==='venta'?'Venta · '+edadMX(r.pagadaEn,reloj()):edadMX(fechaFila(r),reloj()))))
+ const identidad=r.celularVisible
+  ?esc(r.etiquetaCliente)+' · <span class="celular">'+esc(r.celularVisible)+'</span>'
+  :esc(r.nombre)
+ const dia=diaMX(r.fecha)
+ const consulta=dia?'<div class="fecha-consulta">Preguntó el <time datetime="'+esc(dia)+'">'+esc(formato(r.fecha))+'</time></div>':small('Fecha por confirmar')
+ const personaHtml='<strong>'+identidad+'</strong>'+(l||r.origenSolicitud
+  ?consulta+small(r.folio)
+  :small(r.folio+' · '+(r.tipo==='venta'?'Venta · '+edadMX(r.pagadaEn,reloj()):edadMX(fechaFila(r),reloj()))))
  const pieza='<b>'+esc(r.pieza)+'</b>'+small(r.origenSolicitud?(l?'Posible coincidencia · '+r.unidad:r.referencia?'Referencia del cliente · Confirmar compatibilidad':r.modelo?'Consulta sin surtir':'Confirmar modelo en WhatsApp'):l?r.ficha.marca+' · '+(r.ficha.motor||r.ficha.paso||r.ficha.terminacion||'')+' · '+r.unidad:r.tipo==='equipo'?'Pendiente del equipo':sintetizar(r,reloj()).dinero)
  const motivo='<span class="mot '+r.tipo+'">'+esc(l?(r.origenSolicitud?'Revisar llegada · ':'Llegó el ')+formato(r.alta):r.motivo)+'</span>'+(l?small(r.resumen):'')+(a?small(archivo.get(k)):'')
  const acciones=btn('resumen',k,'Resumen','link')+btn('abrir',k,abierto===k?'Cerrar chat':'Ver chat','link')+(lector?'':a?btn('restaurar',k,'Restaurar'):r.tipo==='venta'?'':btn('whatsapp',k,r.ocupadoHasta>Date.now()?'En atención hasta '+new Date(r.ocupadoHasta).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'Contestar por WhatsApp ↗','wa'))
@@ -448,11 +461,13 @@ let reintento,archivo=new Map(),local=true,pendiente=false,actual=null,api=null,
 function escucharUI(obj,tipo,fn){if(!soloCuenta)obj.addEventListener(tipo,fn,{signal:control.signal})}
 // Solo presentación de la línea autorizada. El chat y el teléfono original no cambian.
 function conCelular(r){
- if(r.telefonoVerificado!==true||!/^52[2-9][0-9]{9}$/.test(r.telefono||''))return r
+ const fila={...r,celularVisible:''}
+ if(r.telefonoVerificado!==true||!/^52[2-9][0-9]{9}$/.test(r.telefono||''))return fila
  const celular='+'+r.telefono
  const nombre=String(r.nombre||'').trim()
- if(nombre.replace(/\D/g,'').includes(String(r.telefono).slice(2)))return r
- return {...r,nombre:(!nombre||/^WhatsApp\s*·\s*\d{4}$/i.test(nombre)?'WhatsApp':nombre)+' · '+celular}
+ if(nombre.replace(/\D/g,'').includes(celular.slice(3)))return fila
+ const etiquetaCliente=!nombre||/^WhatsApp\s*·\s*\d{4}$/i.test(nombre)?'WhatsApp':nombre
+ return {...fila,etiquetaCliente,celularVisible:celular,nombre:etiquetaCliente+' · '+celular}
 }
 function refrescar(){
  if(fin)return
