@@ -1,5 +1,6 @@
 ;(()=>{
 'use strict'
+function folioVisible(r){return /^PS-/i.test(r.folio||'')?'':r.folio||''}
 function permitido(linea, persona){
  return linea==='Irvin' ? persona==='Irvin' :
  linea==='Compartida' && ['Eugenio','Daniel','Raúl','Ricardo'].includes(persona)
@@ -358,7 +359,7 @@ function detalleResumen(r){
  const box=(nombre,valor,sub='')=>'<div class="dato">'+small(nombre)+'<b>'+esc(valor)+'</b>'+(sub?small(sub):'')+'</div>'
  const badges=recuperada(r)?' · Venta recuperada':''
  const fechaTexto=diaMX(s.fecha)?formato(s.fecha):'Sin fecha'
- return '<section class="resumen" aria-label="Resumen inteligente"><div class="rhead"><div>'+small('RESUMEN INTELIGENTE · '+r.folio+badges)+'<h3>'+esc(r.nombre)+'</h3></div>'+btn('resumen',k,'Cerrar resumen','link')+'</div>'+
+ return '<section class="resumen" aria-label="Resumen inteligente"><div class="rhead"><div>'+small('RESUMEN INTELIGENTE'+(folioVisible(r)?' · '+folioVisible(r):'')+badges)+'<h3>'+esc(r.nombre)+'</h3></div>'+btn('resumen',k,'Cerrar resumen','link')+'</div>'+
  '<div class="datos">'+box('Qué busca',s.pieza,s.detalle)+box('Última cotización',s.dinero,s.cotizada?[s.incluye,fechaTexto,s.edad].filter(Boolean).join(' · '):'Sin fecha de cotización')+box('Último mensaje',s.ultimo,s.autor)+'</div>'+
  '<div class="acuerdo"><b>En qué quedaron</b>'+esc(s.acuerdo)+(r.tipo==='llegada'?small('Consulta del '+formato(r.fecha)+' · Disponible desde el '+formato(r.alta)):'')+'</div>'+
  '<div class="paso"><b>'+ (arch?'Archivado':'Siguiente paso')+'</b>'+esc(arch?'Sin seguimiento activo. '+archivo.get(k):s.accion)+'</div>'+
@@ -392,6 +393,7 @@ function balance(){
 const normal=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
 const detalle=r=>'<div class="hist">'+(r.origenSolicitud?small('Síntesis de la consulta · Abre WhatsApp para ver la conversación original.'):'')+r.eventos.map(e=>'<div class="'+(e.de==='cliente'?'cliente':'tienda')+'">'+small(e.de==='cliente'?r.nombre:r.vendedor)+esc(e.texto)+'</div>').join('')+(r.tipo==='llegada'?small('Revisar compatibilidad antes de ofrecer · '+r.unidad+' · '+r.ficha.marca+' · '+(r.ficha.motor||r.ficha.paso||r.ficha.terminacion||'')):'')+'</div>'
 function fila(r){
+ const folio=folioVisible(r)
  const k=clave(r),l=r.tipo==='llegada',a=archivo.has(k)
  const identidad=r.celularVisible
   ?esc(r.etiquetaCliente)+' · <span class="celular">'+esc(r.celularVisible)+'</span>'
@@ -399,9 +401,9 @@ function fila(r){
  const dia=diaMX(r.fecha)
  const consulta=dia?'<div class="fecha-consulta">Preguntó el <time datetime="'+esc(dia)+'">'+esc(formato(r.fecha))+'</time></div>':small('Fecha por confirmar')
  const personaHtml='<strong>'+identidad+'</strong>'+(l||r.origenSolicitud
-  ?consulta+small(r.folio)
-  :small(r.folio+' · '+(r.tipo==='venta'?'Venta · '+edadMX(r.pagadaEn,reloj()):edadMX(fechaFila(r),reloj()))))
- const pieza='<b>'+esc(r.pieza)+'</b>'+small(r.origenSolicitud?(l?'Posible coincidencia · '+r.unidad:r.referencia?'Referencia del cliente · Confirmar compatibilidad':r.modelo?'Consulta sin surtir':'Confirmar modelo en WhatsApp'):l?r.ficha.marca+' · '+(r.ficha.motor||r.ficha.paso||r.ficha.terminacion||'')+' · '+r.unidad:r.tipo==='equipo'?'Pendiente del equipo':sintetizar(r,reloj()).dinero)
+  ?consulta+(folio?small(folio):'')
+  :small((folio?folio+' · ':'')+(r.tipo==='venta'?'Venta · '+edadMX(r.pagadaEn,reloj()):edadMX(fechaFila(r),reloj()))))
+ const pieza='<b>'+esc(r.pieza)+'</b>'+(r.origenSolicitud&&!l&&r.referencia?'':small(r.origenSolicitud?(l?'Posible coincidencia · '+r.unidad:r.modelo?'Consulta sin surtir':'Confirmar modelo en WhatsApp'):l?r.ficha.marca+' · '+(r.ficha.motor||r.ficha.paso||r.ficha.terminacion||'')+' · '+r.unidad:r.tipo==='equipo'?'Pendiente del equipo':sintetizar(r,reloj()).dinero))
  const motivo='<span class="mot '+r.tipo+'">'+esc(l?(r.origenSolicitud?'Revisar llegada · ':'Llegó el ')+formato(r.alta):r.motivo)+'</span>'+(l?small(r.resumen):'')+(a?small(archivo.get(k)):'')
  const acciones=btn('abrir',k,abierto===k?'Cerrar chat':'Ver chat','link')+btn('copiar',k,'Copiar respuesta inteligente','link',sugerencia(r))+(lector?'':a?btn('restaurar',k,'Restaurar'):r.tipo==='venta'?'':btn('whatsapp',k,r.ocupadoHasta>Date.now()?'En atención hasta '+new Date(r.ocupadoHasta).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'Contestar por WhatsApp ↗','wa'))
  const tools=btn('menu',k,'⋯','','Opciones de '+r.nombre)+(lector||a?'':btn('archivar',k,'×','x','Archivar a '+r.nombre))
@@ -847,7 +849,7 @@ function detalleResumen(r){
  const box=(nombre,valor,sub='')=>'<div class="dato">'+small(nombre)+'<b>'+esc(valor)+'</b>'+(sub?small(sub):'')+'</div>'
  const badges=recuperada(r)?' · Venta recuperada':''
  const fechaTexto=diaMX(s.fecha)?formato(s.fecha):'Sin fecha'
- return '<section class="resumen" aria-label="Resumen inteligente"><div class="rhead"><div>'+small('RESUMEN INTELIGENTE · '+r.folio+badges)+'<h3>'+esc(r.nombre)+'</h3></div>'+btn('resumen',k,'Cerrar resumen','link')+'</div>'+
+ return '<section class="resumen" aria-label="Resumen inteligente"><div class="rhead"><div>'+small('RESUMEN INTELIGENTE'+(folioVisible(r)?' · '+folioVisible(r):'')+badges)+'<h3>'+esc(r.nombre)+'</h3></div>'+btn('resumen',k,'Cerrar resumen','link')+'</div>'+
  '<div class="datos">'+box('Qué busca',s.pieza,s.detalle)+box('Última cotización',s.dinero,s.cotizada?[s.incluye,fechaTexto,s.edad].filter(Boolean).join(' · '):'Sin fecha de cotización')+box('Último mensaje',s.ultimo,s.autor)+'</div>'+
  '<div class="acuerdo"><b>En qué quedaron</b>'+esc(s.acuerdo)+(r.tipo==='llegada'?small('Consulta del '+formato(r.fecha)+' · Disponible desde el '+formato(r.alta)):'')+'</div>'+
  '<div class="paso"><b>'+ (arch?'Archivado':'Siguiente paso')+'</b>'+esc(arch?'Sin seguimiento activo. '+archivo.get(k):s.accion)+'</div>'+
@@ -881,8 +883,9 @@ function balance(){
 const normal=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
 const detalle=r=>'<div class="hist">'+r.eventos.map(e=>'<div class="'+e.de+'">'+small(e.de==='cliente'?r.nombre:r.vendedor)+esc(e.texto)+'</div>').join('')+(r.tipo==='llegada'?small('Revisar compatibilidad antes de ofrecer · '+r.unidad+' · '+r.ficha.marca+' · '+r.ficha.motor):'')+'</div>'
 function fila(r){
+ const folio=folioVisible(r)
  const k=clave(r),l=r.tipo==='llegada',a=archivo.has(k)
- const personaHtml='<strong>'+esc(r.nombre)+'</strong>'+small(r.folio+' · '+(l?'Preguntó el '+formato(r.fecha):(r.tipo==='venta'?'Venta · '+edadMX(r.pagadaEn,reloj()):edadMX(fechaFila(r),reloj()))))
+ const personaHtml='<strong>'+esc(r.nombre)+'</strong>'+small((folio?folio+' · ':'')+(l?'Preguntó el '+formato(r.fecha):(r.tipo==='venta'?'Venta · '+edadMX(r.pagadaEn,reloj()):edadMX(fechaFila(r),reloj()))))
  const pieza='<b>'+esc(r.pieza)+'</b>'+small(l?r.ficha.marca+' · '+r.ficha.motor+' · '+r.unidad:r.tipo==='equipo'?'Pendiente del equipo':sintetizar(r,reloj()).dinero)
  const motivo='<span class="mot '+r.tipo+'">'+esc(l?'Llegó el '+formato(r.alta):r.motivo)+'</span>'+(l?small(r.resumen):'')+(a?small(archivo.get(k)):'')
  const acciones=btn('abrir',k,abierto===k?'Cerrar chat':'Ver chat','link')+btn('copiar',k,'Copiar respuesta inteligente','link',sugerencia(r))+(a?btn('restaurar',k,'Restaurar'):r.tipo==='venta'?'':btn('whatsapp',k,'Simular respuesta','wa'))
