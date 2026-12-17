@@ -172,11 +172,11 @@ function recuperada(r){
  return !!t&&r.eventos.some(e=>e.de==='cliente'&&e.ts>t.ts&&e.ts<r.pagadaEn&&!['rechazo','baja','comprobante','anticipo'].includes(e.tipo)&&e.tipo==='reanuda')
 }
 // Instanciar una vez por sesión. El servidor asigna línea y expedientes.
-async function conectarMesa(auth,db,pintar,fallo){
+async function conectarMesa(auth,db,pintar,fallo,supervision){
  const uid=auth.currentUser?.uid
  if(!uid)throw Error('Sesión necesaria')
  const raiz=db.ref('mesa_v1')
- const linea=(await raiz.child('accesos').child(uid).once('value')).val()
+ const linea=supervision||(await raiz.child('accesos').child(uid).once('value')).val()
  if(!['Irvin','Compartida'].includes(linea)||auth.currentUser?.uid!==uid)throw Error('Sin línea')
  const casos=raiz.child('casos').child(linea),arch=raiz.child('archivo').child(linea)
  let registros,marcas,conectado=false,fin=false
@@ -226,9 +226,61 @@ async function conectarMesa(auth,db,pintar,fallo){
 
 const secciones={pendientes:'Pendientes',cliente:'Retomar compra',solicitada:'Piezas solicitadas',llegada:'Ya llegó',venta:'Ventas confirmadas'}
 const seccion=r=>r.tipo==='equipo'?'pendientes':r.tipo
+// Texto local. Usar la pieza y la gestión, nunca pegar mensajes privados en el borrador.
+function sugerencia(r){
+ const pieza=proteger(r.pieza).replace(/[¡!¿?]/g,'').replace(/ · /g,' ').trim()
+ const valida=pieza&&pieza!=='[Datos omitidos]'&&pieza.length<=110
+ const asunto=valida?pieza[0].toLowerCase()+pieza.slice(1):'pieza'
+ const femenina=/^(?:pieza|cabeza|puerta|cabina|mancuerna|transmisión|caja|computadora|quinta|funda|campana)\b/i.test(asunto)
+ const art=femenina?'la':'el',pron=femenina?'la':'lo',obj=art+' '+asunto
+ const eventos=r.eventos||[]
+ if(r.tipo==='venta')return 'Qué tal, ¿cómo te fue con '+obj+', todo bien?'
+ if(eventos.some(e=>['comprobante','anticipo','pagoReportado'].includes(e.tipo)))return 'Buen día, te escribo por '+obj+', déjame revisar cómo va tu pedido y te aviso'
+ if(r.tipo==='llegada')return 'Qué tal, me habías preguntado por '+obj+', nos llegó '+(femenina?'una':'uno')+' que podría servirte, ¿te paso fotos para comparar?'
+ if(r.tipo==='solicitada'){
+  if(/^(?:puerta|cofre)\b/i.test(asunto)&&!r.modelo)return 'Qué tal, me habías preguntado por '+obj+', ¿me recuerdas el modelo y año del camión para revisarte bien?'
+  if(!r.modelo&&!r.referencia)return 'Buen día, cuando me preguntaste por '+obj+' no '+pron+' teníamos, ¿para qué modelo '+pron+' buscas?'
+  return 'Qué tal, la otra vez que me preguntaste por '+obj+' no '+pron+' teníamos, ¿todavía te hace falta o ya '+pron+' conseguiste?'
+ }
+ if(/foto|imagen|video/i.test(r.motivo))return 'Qué tal, te quedé a deber '+(/video/i.test(r.motivo)?'el video':'las fotos')+(femenina?' de la ':' del ')+asunto+', ¿qué parte te interesa ver más de cerca?'
+ if(/env[ií]o|flete/i.test(r.motivo))return 'Buen día, estoy revisando lo del envío '+(femenina?'de la ':'del ')+asunto+', ¿me confirmas a qué ciudad sería?'
+ if(r.tipo==='equipo')return 'Buen día, me quedó pendiente revisar contigo lo '+(femenina?'de la ':'del ')+asunto+', ¿todavía te puedo ayudar con eso?'
+ const precio=eventos.findLast(e=>e.de==='tienda'&&['precio','retiroPrecio'].includes(e.tipo))
+ const monto=precio&&precio.tipo==='precio'&&precioMensaje(precio)
+ if(monto)return 'Qué tal, ¿cómo viste '+obj+' que te había cotizado en $'+monto.toLocaleString('es-MX')+', te quedó alguna duda?'
+ return 'Qué tal, ¿cómo vas con lo '+(femenina?'de la ':'del ')+asunto+', todavía '+pron+' andas buscando?'
+}
+function vistaRespuesta(el,txt){
+ const dialog=nodo('dialog'),campo=nodo('textarea'),estado=nodo('p'),cerrar=nodo('button','Cerrar')
+ dialog.className='borrador'
+ dialog.setAttribute('aria-label','Vista previa de respuesta')
+ campo.readOnly=true
+ campo.value=txt
+ campo.setAttribute('aria-label','Respuesta inteligente')
+ estado.setAttribute('role','status')
+ cerrar.type='button'
+ cerrar.onclick=()=>dialog.close()
+ dialog.onclose=()=>dialog.remove()
+ dialog.append(nodo('b','Vista previa'),campo,estado,cerrar)
+ el.append(dialog)
+ dialog.showModal()
+ const manual=()=>{
+  if(!dialog.isConnected)return
+  estado.textContent='Selecciona y copia el texto con ⌘ C o Ctrl C'
+  campo.focus();campo.select()
+ }
+ try{
+  navigator.clipboard.writeText(txt).then(()=>{estado.textContent='Respuesta copiada, lista para pegar'},manual)
+ }catch{manual()}
+}
 function tarjetas(raiz){
  const css=document.createElement('style')
  css.textContent=`
+ .tma.mesa .borrador{background:var(--bg,#fff);color:var(--ink);width:min(440px,86vw);padding:20px;border:1px solid var(--line);border-radius:14px}
+ .tma.mesa .borrador::backdrop{background:#061b2280}
+ .tma.mesa .borrador textarea{display:block;box-sizing:border-box;width:100%;min-height:8em;margin-top:12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;padding:12px;font:inherit;line-height:1.5}
+ .tma.mesa .borrador p{font-size:14px}
+ .tma.mesa .actions .link{white-space:normal;overflow-wrap:anywhere}
  .tma.mesa .tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;gap:10px;margin:18px 0}
  .tma.mesa .tabs button{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;min-height:82px;padding:14px;text-align:left;white-space:normal;line-height:1.2;font-size:clamp(16px,1.2vw,20px);font-weight:700;border-radius:13px}
  .tma.mesa .tabs span{overflow-wrap:anywhere}
@@ -278,7 +330,7 @@ function mostrarFila(r,fila,abierto,clave){
  const abrir=otros.some(o=>[clave(o),'resumen:'+clave(o)].includes(abierto))
  return fila(r)+'<details class="otros"'+(abrir?' open':'')+'><summary>Otros asuntos de este chat ('+otros.length+')</summary>'+otros.map(fila).join('')+'</details>'
 }
-async function montarMesa(raiz,auth,db,signal,lector,contar,soloCuenta=false){
+async function montarMesa(raiz,auth,db,signal,lector,contar,soloCuenta=false,supervision){
 const control=new AbortController();raiz.innerHTML="<div id=\"tma-oportunidades\"><div class=\"tma mesa\" aria-label=\"Mesa de ventas\"></div></div>\n<style>\n.tma{color-scheme:light dark;--ink:light-dark(#153c36,#eaf6ef);--papel:light-dark(#fff,#1b302e);--bg:light-dark(#f6f6ef,#112321);--line:light-dark(#d9e1db,#425854);--sub:light-dark(#536962,#b2cac2);font:14px/1.4 -apple-system,BlinkMacSystemFont,Arial,sans-serif;color:var(--ink);background:var(--bg);border-radius:14px;overflow:hidden;container-type:inline-size;min-height:755px}\n.tma *{box-sizing:border-box;overflow-wrap:anywhere;min-width:0}\n.tma .brand,.tma .top,.tma .actions,.tma .tabs,.tma .notice{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}\n.tma .brand{background:light-dark(#123f39,#0b3731);color:#fff;padding:17px 4%;font-size:12px;font-weight:750;letter-spacing:1px}\n.tma .brand span{color:#ffe3a9;font-weight:500;letter-spacing:0}\n.tma .main{padding:22px 3%}\n.tma h2,.tma h3{font-weight:700;line-height:1.15;font-family:inherit;font-size:24px;letter-spacing:-.7px;margin:0;color:inherit}\n.tma h3{font-size:16px;letter-spacing:0;margin:12px 0}\n.tma small{display:block;font-size:12px;color:var(--sub);margin-top:5px}\n.tma button,.tma select,.tma input{font:inherit;color:inherit;background:var(--papel);border:1px solid var(--line);border-radius:8px;padding:9px 11px;max-width:100%}\n.tma label{font-size:13px}\n.tma .tabs{justify-content:flex-start;margin:20px 0 12px;gap:6px}\n.tma .tabs button{font-size:13px}\n.tma button.sel,.tma button.wa{background:light-dark(#10634c,#12604b);color:white;font-weight:650;border-color:transparent}\n.tma button:hover{box-shadow:inset 0 0 0 1px currentColor}\n.tma button.link{background:transparent;border:none;text-decoration:underline;text-underline-offset:3px}\n.tma input{width:100%;margin-bottom:14px}\n.tma .item,.tma .tit{display:grid;align-items:center;gap:12px;grid-template-columns:1fr 1.1fr 1.18fr 1.12fr;padding:var(--gap)}\n.tma article{background:var(--papel);border-bottom:1px solid var(--line)}\n.tma .tit{color:var(--sub);font-size:12px;font-weight:600;padding-block:8px}\n.tma strong,.tma b{font-size:15px;display:block}\n.tma .mot{font-weight:600;display:inline-block;font-size:13px;border-radius:6px;padding:5px 8px;color:light-dark(#805318,#ffda92);background:light-dark(#fff1d7,#523b1a)}\n.tma .equipo{color:light-dark(#204e90,#c0ddff);background:light-dark(#e8f2ff,#183c5f)}\n.tma .venta,.tma .notice,.tma .tienda{background:light-dark(#ddf4e9,#214b40);color:var(--ink)}\n.tma .notice{padding:10px;margin-bottom:10px}\n.tma .actions{font-size:12px;justify-content:flex-start;gap:2px}\n.tma .actions button{padding:8px}\n.tma .mesa{margin:0}\n.tma .hist{display:grid;gap:7px;padding:12px;background:var(--bg)}\n.tma .hist>div{justify-self:start;border:1px solid var(--line);padding:7px 12px;border-radius:12px;max-width:90%}\n.tma .hist .tienda{justify-self:end}\n.tma .hist small{margin:0 0 2px}\n.tma .item,.tma .tit{grid-template-columns:1fr 1.1fr 1.2fr 214px 76px}\n.tma .llegada{background:light-dark(#e2f4ef,#12483f);color:light-dark(#075741,#91eed4)}\n.tma .tools{display:flex;align-items:center;justify-content:flex-end}\n.tma .tools button{border:none;background:transparent;width:38px;height:40px;padding:0;font-size:17px}\n.tma .tools .x{color:light-dark(#c6172a,#ff8790);font:25px/1 Arial}\n.tma .tools .x:hover{background:light-dark(#fff1f2,#4a242a)}\n.tma .bar{display:flex;gap:6px;align-items:center;margin-bottom:12px;flex-wrap:wrap}\n.tma .bar input{margin:0;flex:1 1 180px}\n.tma .bar button{font-size:13px}\n.tma .pop{position:fixed;z-index:20;background:var(--papel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 8px 32px #0003;width:min(245px,92vw);max-height:90vh;overflow:auto}\n.tma .pop button{display:block;text-align:left;width:100%;border:none;padding:11px}\n.tma .pop small{padding:5px 11px 8px}\n.tma .pop button:hover{background:var(--bg)}\n.tma .notice{border-radius:10px}\n.tma .demo{margin-top:22px;border-top:1px solid var(--line);padding:13px 0;color:var(--sub);font-size:13px}\n.tma .demo button{margin:6px 0 0 8px}\n.tma .empty{padding:35px;text-align:center;color:var(--sub)}\n.tma article:hover{outline:1px solid var(--line)}\n@container(max-width:940px){.tma .tit{display:none}.tma .item{grid-template-columns:1fr 1fr;padding-right:92px;position:relative}.tma .tools{position:absolute;right:6px;top:6px}.tma .tabs button{flex:auto}}\n@container(max-width:620px){.tma .item{grid-template-columns:1fr;padding:14px;gap:10px}.tma .item>div:first-child{padding-right:85px}.tma .actions{font-size:13px}.tma button,.tma select,.tma .actions button{min-height:44px}.tma input,.tma select{font-size:16px}.tma h2{font-size:21px}.tma .main{padding-top:14px}.tma .tabs{margin-top:10px}.tma article{margin-bottom:8px;border-radius:10px}}\n</style>\n<style>\n.tma .resumen{margin:0 12px 14px;padding:18px;border:1px solid var(--line);border-radius:13px;background:var(--bg);line-height:1.5}\n.tma .rhead{display:flex;justify-content:space-between;align-items:center;gap:6px}\n.tma .rhead small{font-size:11px;font-weight:700;letter-spacing:1.2px}\n.tma .rhead h3{font-size:21px;margin:5px 0 12px}\n.tma .datos{display:grid;grid-template-columns:1.25fr 1fr .8fr;gap:8px}\n.tma .dato{background:var(--papel);padding:13px;border-radius:9px;border:1px solid var(--line)}\n.tma .dato small:first-child{margin:0 0 5px}\n.tma .acuerdo,.tma .paso{margin:12px 0;padding:6px 12px}\n.tma .paso{background:light-dark(#dbf4e9,#18443a);border-left:3px solid #1b9b75;padding:12px;border-radius:5px}\n.tma .resumen summary{cursor:pointer;font-weight:600;font-size:13px}\n.tma .resumen strong{display:inline;font-size:13px}\n.tma .filtros{display:flex;flex-wrap:wrap;align-items:end;gap:8px}\n.tma .filtros input,.tma .filtros select{display:block;margin:4px 0 0;width:100%}\n.tma .filtros label{flex:1 1 135px}\n.tma .pop button[data-action=resumen]{color:light-dark(#095846,#92e7cf);font-weight:700}\n.tma .actions [data-action=resumen]{font-weight:600}\n@container(max-width:620px){.tma .datos{grid-template-columns:1fr}.tma .resumen{margin:0 6px 8px;padding:10px}.tma .rhead h3{font-size:18px}.tma .rhead{align-items:start}}\n</style>\n";
 raiz.querySelector('style').insertAdjacentHTML('afterend',"<style>:host{display:block;min-width:0}\n.tma{color-scheme:inherit;--ink:var(--inv-fg-17140f,#302c25);--papel:var(--inv-bg-fff,#fff);--line:var(--inv-line-d8d2c4,#d8d2c4);--bg:var(--inv-bg-faf8f3,#faf8f3);--sub:light-dark(#454f49,#d5dfe4);min-height:0;background:transparent;border-radius:0;font-family:inherit;overflow:visible}\n.tma .brand{display:none}\n.tma .main{padding:0}\n.tma h2{font:700 30px/1.25 Georgia,serif;letter-spacing:normal;padding-left:14px;border-left:4px solid var(--inv-line-b03a2e,#715634)}\n.tma .top small{font-size:14px;margin:7px 0 0 18px}\n.tma button{cursor:pointer}\n.tma .tabs button{font-weight:600;padding:11px 15px}\n.tma button.sel{background:#214e40}\n.tma .bar{margin-bottom:16px}\n.tma .tit,.tma .item,.tma .empty{border:1px solid var(--line);background:var(--papel)}\n.tma .tit{background:var(--bg);border-radius:12px 12px 0 0;color:var(--ink)}.tma input::placeholder{color:var(--sub);opacity:1}\n.tma .item{border-top:0}\n.tma .empty{border-radius:12px;padding:32px 16px}\n.tma .empty strong{display:block;color:var(--ink);font-size:16px;margin-bottom:6px}\n.tma .pop{z-index:99999}\n.tma .demo{font-size:13px}\n.tma .tabs button[data-key=llegada]:not(.sel).nueva{border-color:#39835c;background:#e3f4e9;color:#175139}\n@container(max-width:940px){.tma .item{border:1px solid var(--line);border-radius:10px;margin-bottom:10px}}\n@container(max-width:620px){.tma h2{font-size:24px}.tma .tabs button{padding:8px}.tma .top button{font-size:13px}}\n</style>")
 const reloj=()=>Date.now()
@@ -297,7 +349,7 @@ raiz.append(estilo)
 let persona='Irvin',categoria='',abierto='',aviso='',q='',extra=false,filas=[]
 const formato=t=>new Date(t).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric',timeZone:'America/Monterrey'})
 const esc=s=>String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
-const btn=(act,key,text,cl='',title='')=>'<button type="button" class="'+cl+'" data-action="'+act+'" data-key="'+esc(key)+'" '+(title?'title="'+esc(title)+'" aria-label="'+esc(title)+'"':'')+'>'+text+'</button>'
+const btn=(act,key,text,cl='',title='')=>'<button type="button" class="'+cl+'" data-action="'+act+'" data-key="'+esc(key)+'" '+(title?'title="'+esc(title)+'" aria-label="'+esc(act==='copiar'?text:title)+'"':'')+'>'+text+'</button>'
 const small=x=>'<small>'+esc(x)+'</small>'
 const clave=r=>r.id
 let filtros={desde:'',hasta:'',producto:'',agente:''},mostrarFiltros=false
@@ -351,7 +403,7 @@ function fila(r){
   :small(r.folio+' · '+(r.tipo==='venta'?'Venta · '+edadMX(r.pagadaEn,reloj()):edadMX(fechaFila(r),reloj()))))
  const pieza='<b>'+esc(r.pieza)+'</b>'+small(r.origenSolicitud?(l?'Posible coincidencia · '+r.unidad:r.referencia?'Referencia del cliente · Confirmar compatibilidad':r.modelo?'Consulta sin surtir':'Confirmar modelo en WhatsApp'):l?r.ficha.marca+' · '+(r.ficha.motor||r.ficha.paso||r.ficha.terminacion||'')+' · '+r.unidad:r.tipo==='equipo'?'Pendiente del equipo':sintetizar(r,reloj()).dinero)
  const motivo='<span class="mot '+r.tipo+'">'+esc(l?(r.origenSolicitud?'Revisar llegada · ':'Llegó el ')+formato(r.alta):r.motivo)+'</span>'+(l?small(r.resumen):'')+(a?small(archivo.get(k)):'')
- const acciones=btn('resumen',k,'Resumen','link')+btn('abrir',k,abierto===k?'Cerrar chat':'Ver chat','link')+(lector?'':a?btn('restaurar',k,'Restaurar'):r.tipo==='venta'?'':btn('whatsapp',k,r.ocupadoHasta>Date.now()?'En atención hasta '+new Date(r.ocupadoHasta).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'Contestar por WhatsApp ↗','wa'))
+ const acciones=btn('abrir',k,abierto===k?'Cerrar chat':'Ver chat','link')+btn('copiar',k,'Copiar respuesta inteligente','link',sugerencia(r))+(lector?'':a?btn('restaurar',k,'Restaurar'):r.tipo==='venta'?'':btn('whatsapp',k,r.ocupadoHasta>Date.now()?'En atención hasta '+new Date(r.ocupadoHasta).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'Contestar por WhatsApp ↗','wa'))
  const tools=btn('menu',k,'⋯','','Opciones de '+r.nombre)+(lector||a?'':btn('archivar',k,'×','x','Archivar a '+r.nombre))
  return '<article data-id="'+esc(k)+'" tabindex="0"><div class="item"><div>'+personaHtml+'</div><div>'+pieza+'</div><div>'+motivo+'</div><div class="actions">'+acciones+'</div><div class="tools">'+tools+'</div></div>'+(abierto==='resumen:'+k?detalleResumen(r):abierto===k?detalle(r):'')+'</article>'
 }
@@ -404,14 +456,18 @@ function render(){
  el.querySelector('input[type=search]').value=q
  el.querySelectorAll('[data-action="tipo"]').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('sel'))))
 }
-function cerrarMenu(){el.querySelector('.pop')?.remove()}
+function cerrarMenu(e){
+ const pop=el.querySelector('.pop')
+ if(pop&&(e?.type!=='scroll'||pop.dataset.posicion!==scrollX+','+scrollY))pop.remove()
+}
 function menu(k,x,y){
  cerrarMenu()
  const r=filas.find(r=>clave(r)===k)
  if(!r)return
  const pop=document.createElement('div')
  pop.className='pop'
- pop.innerHTML=small(r.nombre)+btn('resumen',k,'Resumen inteligente')+btn('abrir',k,abierto===k?'Cerrar chat':'Ver chat')+(lector?'':archivo.has(k)?btn('restaurar',k,'Restaurar'):((r.tipo==='venta'?'':btn('llamada',k,'✓ Resuelto por llamada')+btn('atendido',k,'✓ Ya lo atendí'))+btn('archivar',k,'Archivar registro')))
+ pop.dataset.posicion=scrollX+','+scrollY
+ pop.innerHTML=small(r.nombre)+btn('resumen',k,'Resumen inteligente')+btn('copiar',k,'Copiar respuesta inteligente','',sugerencia(r))+btn('abrir',k,abierto===k?'Cerrar chat':'Ver chat')+(lector?'':archivo.has(k)?btn('restaurar',k,'Restaurar'):((r.tipo==='venta'?'':btn('llamada',k,'✓ Resuelto por llamada')+btn('atendido',k,'✓ Ya lo atendí'))+btn('archivar',k,'Archivar registro')))
  el.append(pop)
  pop.style.left=Math.max(4,Math.min(x,innerWidth-pop.offsetWidth-8))+'px'
  pop.style.top=Math.max(4,Math.min(y,innerHeight-pop.offsetHeight-8))+'px'
@@ -427,6 +483,7 @@ el.onclick=async e=>{
  const {action:a,key:k}=b.dataset,r=filas.find(r=>clave(r)===k)
  if(a==='alternar'){raiz.host.dispatchEvent(new Event('alternar'));return}
  if(lector&&['archivar','atendido','llamada','whatsapp','restaurar'].includes(a))return
+ if(a==='copiar'&&r){cerrarMenu();vistaRespuesta(el,sugerencia(r));return}
  if(a==='menu'){const box=b.getBoundingClientRect();return menu(k,box.right-245,box.bottom)}
  aviso=''
  if(a==='filtros')mostrarFiltros=!mostrarFiltros
@@ -540,7 +597,7 @@ function iniciarStock(){
  conectarStock()
 }
 try{
- api=await conectarMesa(auth,db,v=>{actual=v;refrescar()},()=>{cerrar();raiz.textContent='Acceso interrumpido'})
+ api=await conectarMesa(auth,db,v=>{actual=v;refrescar()},()=>{cerrar();raiz.textContent='Acceso interrumpido'},supervision)
  if(signal.aborted||fin){api.cerrar();cerrar();return}
  signal.addEventListener('abort',cerrar,{once:true})
  if(soloCuenta)refrescar()
@@ -779,7 +836,7 @@ function cambio(piezas,revision){
 }
 cambio({T213:historial[0].ficha},fecha('2026-12-14'))
 const esc=s=>String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
-const btn=(act,key,text,cl='',title='')=>'<button type="button" class="'+cl+'" data-action="'+act+'" data-key="'+esc(key)+'" '+(title?'title="'+esc(title)+'" aria-label="'+esc(title)+'"':'')+'>'+text+'</button>'
+const btn=(act,key,text,cl='',title='')=>'<button type="button" class="'+cl+'" data-action="'+act+'" data-key="'+esc(key)+'" '+(title?'title="'+esc(title)+'" aria-label="'+esc(act==='copiar'?text:title)+'"':'')+'>'+text+'</button>'
 const small=x=>'<small>'+esc(x)+'</small>'
 const clave=r=>JSON.stringify([r.linea,r.id||r.folio,r.pieza])
 const archivo=new Map(),local=true
@@ -828,7 +885,7 @@ function fila(r){
  const personaHtml='<strong>'+esc(r.nombre)+'</strong>'+small(r.folio+' · '+(l?'Preguntó el '+formato(r.fecha):(r.tipo==='venta'?'Venta · '+edadMX(r.pagadaEn,reloj()):edadMX(fechaFila(r),reloj()))))
  const pieza='<b>'+esc(r.pieza)+'</b>'+small(l?r.ficha.marca+' · '+r.ficha.motor+' · '+r.unidad:r.tipo==='equipo'?'Pendiente del equipo':sintetizar(r,reloj()).dinero)
  const motivo='<span class="mot '+r.tipo+'">'+esc(l?'Llegó el '+formato(r.alta):r.motivo)+'</span>'+(l?small(r.resumen):'')+(a?small(archivo.get(k)):'')
- const acciones=btn('resumen',k,'Resumen','link')+btn('abrir',k,abierto===k?'Cerrar chat':'Ver chat','link')+(a?btn('restaurar',k,'Restaurar'):r.tipo==='venta'?'':btn('whatsapp',k,'Simular respuesta','wa'))
+ const acciones=btn('abrir',k,abierto===k?'Cerrar chat':'Ver chat','link')+btn('copiar',k,'Copiar respuesta inteligente','link',sugerencia(r))+(a?btn('restaurar',k,'Restaurar'):r.tipo==='venta'?'':btn('whatsapp',k,'Simular respuesta','wa'))
  const tools=btn('menu',k,'⋯','','Opciones de '+r.nombre)+(a?'':btn('archivar',k,'×','x','Archivar a '+r.nombre))
  return '<article data-id="'+esc(k)+'" tabindex="0"><div class="item"><div>'+personaHtml+'</div><div>'+pieza+'</div><div>'+motivo+'</div><div class="actions">'+acciones+'</div><div class="tools">'+tools+'</div></div>'+(abierto==='resumen:'+k?detalleResumen(r):abierto===k?detalle(r):'')+'</article>'
 }
@@ -848,14 +905,18 @@ function render(){
  el.querySelector('input[type=search]').value=q
  el.querySelectorAll('[data-action="tipo"]').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('sel'))))
 }
-function cerrarMenu(){el.querySelector('.pop')?.remove()}
+function cerrarMenu(e){
+ const pop=el.querySelector('.pop')
+ if(pop&&(e?.type!=='scroll'||pop.dataset.posicion!==scrollX+','+scrollY))pop.remove()
+}
 function menu(k,x,y){
  cerrarMenu()
  const r=filas.find(r=>clave(r)===k)
  if(!r)return
  const pop=document.createElement('div')
  pop.className='pop'
- pop.innerHTML=small(r.nombre)+btn('resumen',k,'Resumen inteligente')+btn('abrir',k,abierto===k?'Cerrar chat':'Ver chat')+(archivo.has(k)?btn('restaurar',k,'Restaurar'):((r.tipo==='venta'?'':btn('llamada',k,'✓ Resuelto por llamada')+btn('atendido',k,'✓ Ya lo atendí'))+btn('archivar',k,'Archivar registro')))
+ pop.dataset.posicion=scrollX+','+scrollY
+ pop.innerHTML=small(r.nombre)+btn('resumen',k,'Resumen inteligente')+btn('copiar',k,'Copiar respuesta inteligente','',sugerencia(r))+btn('abrir',k,abierto===k?'Cerrar chat':'Ver chat')+(archivo.has(k)?btn('restaurar',k,'Restaurar'):((r.tipo==='venta'?'':btn('llamada',k,'✓ Resuelto por llamada')+btn('atendido',k,'✓ Ya lo atendí'))+btn('archivar',k,'Archivar registro')))
  el.append(pop)
  pop.style.left=Math.max(4,Math.min(x,innerWidth-pop.offsetWidth-8))+'px'
  pop.style.top=Math.max(4,Math.min(y,innerHeight-pop.offsetHeight-8))+'px'
@@ -870,6 +931,7 @@ el.onclick=e=>{
  const b=e.target.closest('button');if(!b)return
  const {action:a,key:k}=b.dataset,r=filas.find(r=>clave(r)===k)
  if(a==='alternar'){host.dispatchEvent(new Event('alternar'));return}
+ if(a==='copiar'&&r){cerrarMenu();vistaRespuesta(el,sugerencia(r));return}
  if(a==='menu'){const box=b.getBoundingClientRect();return menu(k,box.right-245,box.bottom)}
  aviso=''
  if(a==='filtros')mostrarFiltros=!mostrarFiltros
@@ -898,28 +960,36 @@ render()
 auth.onAuthStateChanged(user=>{
  limpiar()
  if(!user)return
- const individual=esCuentaIrvin(user)
  const correo=(user.email||'').toLowerCase()
- if(!individual&&!['raultractopartes@gmail.com','kenotractopartes@gmail.com'].includes(correo))return
+ const supervisor=(user.uid==='VpVqQnP6OvSlDjGrpiOw5Dp9sLA2'&&correo==='kenotractopartes@gmail.com')||
+  (user.uid==='RIAeemlrBHdz6jsS2cf7maJnMpw2'&&correo==='ricardotractopartes@gmail.com')
+ if(!supervisor&&!esCuentaIrvin(user)&&correo!=='raultractopartes@gmail.com')return
+ const cierres=(supervisor?['Compartida','Irvin']:[null]).map(linea=>crearSeccion(user,linea))
+ limpiar=()=>{for(const cerrar of cierres)cerrar?.()}
+})
+function crearSeccion(user,supervision){
+ const individual=esCuentaIrvin(user)
+ const vista=supervision==='Irvin'?'seguimientos-irvin':'seguimientos'
+ const titulo='💬 Seguimientos'+(supervision?(supervision==='Irvin'?' · Irvin':' · Raúl y Daniel'):'')
  const nav=document.querySelector('body>nav button[data-view="salidas"]')
  const base=document.getElementById('view-salidas')
- if(!nav||!base||document.getElementById('view-seguimientos'))return
- const b=nodo('button','💬 Seguimientos'),panel=nodo('section')
- b.type='button';b.dataset.view='seguimientos'
- panel.id='view-seguimientos';panel.className='view'
- const ajuste=nodo('style','main:has(#view-seguimientos.active){max-width:none;width:100%;box-sizing:border-box}')
+ if(!nav||!base||document.getElementById('view-'+vista))return
+ const b=nodo('button',titulo),panel=nodo('section')
+ b.type='button';b.dataset.view=vista
+ panel.id='view-'+vista;panel.className='view'
+ const ajuste=nodo('style','main:has(#view-'+vista+'.active){max-width:none;width:100%;box-sizing:border-box}')
  document.head.append(ajuste)
  nav.after(b);base.after(panel)
  let active=true,ref=null,cb=null,control,contador
- const lector=!individual&&correo!=='raultractopartes@gmail.com'
+ const lector=!!supervision
  const actualizar=signal=>n=>{
-  if(!signal.aborted&&active&&auth.currentUser?.uid===user.uid)b.textContent='💬 Seguimientos'+(n==null?'':' ('+n+')')
+  if(!signal.aborted&&active&&auth.currentUser?.uid===user.uid)b.textContent=titulo+(n==null?'':' ('+n+')')
  }
  function contarFuera(){
   contador?.abort()
   contador=new AbortController()
   const signal=contador.signal
-  montarMesa(nodo('div').attachShadow({mode:'open'}),auth,firebase.database(),signal,lector,actualizar(signal),true).catch(()=>actualizar(signal)(null))
+  montarMesa(nodo('div').attachShadow({mode:'open'}),auth,firebase.database(),signal,lector,actualizar(signal),true,supervision).catch(()=>actualizar(signal)(null))
  }
  const valido=()=>active&&auth.currentUser?.uid===user.uid&&panel.classList.contains('active')
  function stop(){
@@ -938,8 +1008,8 @@ auth.onAuthStateChanged(user=>{
    const root=host.attachShadow({mode:'open'})
    root.textContent='Conectando con la mesa…'
    contador?.abort()
-   montarMesa(root,auth,firebase.database(),signal,lector,actualizar(signal)).catch(()=>actualizar(signal)(null))
-  }else{contarFuera();montar(host,individual?'Irvin':'Compartida',practica,control)}
+   montarMesa(root,auth,firebase.database(),signal,lector,actualizar(signal),false,supervision).catch(()=>actualizar(signal)(null))
+  }else{contarFuera();montar(host,supervision||(individual?'Irvin':'Compartida'),practica,control)}
   host.addEventListener('alternar',()=>abrir(!practica),{signal})
   if(!individual||practica)return
   // Mantener la lectura privada existente. No pasar datos privados a la práctica.
@@ -959,10 +1029,10 @@ auth.onAuthStateChanged(user=>{
   }
   ref.on('value',cb,()=>{if(valido()&&!signal.aborted)legacy.replaceChildren(nodo('p','No se pudo comprobar el historial. Vuelve a abrir Seguimientos.'))})
  }
- b.onclick=()=>{if(active&&auth.currentUser?.uid===user.uid){showView('seguimientos');abrir(false)}}
+ b.onclick=()=>{if(active&&auth.currentUser?.uid===user.uid){showView(vista);abrir(false)}}
  contarFuera()
  const obs=new MutationObserver(()=>{if(active&&control&&!panel.classList.contains('active')){stop();control=null;contarFuera()}})
  obs.observe(panel,{attributes:true,attributeFilter:['class']})
- limpiar=()=>{active=false;obs.disconnect();contador?.abort();stop();if(panel.classList.contains('active'))showView('camiones');panel.remove();ajuste.remove();b.remove();limpiar=()=>{}}
-})
+ return ()=>{active=false;obs.disconnect();contador?.abort();stop();if(panel.classList.contains('active'))showView('camiones');panel.remove();ajuste.remove();b.remove()}
+}
 })()

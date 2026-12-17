@@ -2259,10 +2259,11 @@ const MODO_KEY = 'tpm_modo';                          // localStorage: 'editor' 
 
 function esCuentaIrvin(u){return u?.uid === 'oiRWRZz1RQNvgL7QuKV2H4XLBM82'}
 function sesionIrvin(){return typeof firebase!=='undefined' && firebase.apps?.length && esCuentaIrvin(firebase.auth().currentUser)}
-function esEditor() { return !sesionIrvin() && localStorage.getItem(MODO_KEY) === 'editor'; }
+function sesionRichard(){return typeof firebase!=='undefined' && firebase.apps?.length && firebase.auth().currentUser?.uid==='RIAeemlrBHdz6jsS2cf7maJnMpw2'}
+function esEditor() { return !sesionRichard() && !sesionIrvin() && localStorage.getItem(MODO_KEY) === 'editor'; }
 
 function pedirPinEditor() {
-  if(sesionIrvin())return;
+  if(sesionIrvin()||sesionRichard())return;
   const pin = prompt('Ingresa el PIN de editor:');
   if (pin === null) return;
   if (pin === EDITOR_PIN) {
@@ -2288,6 +2289,7 @@ function aplicarModo() {
   document.body.classList.toggle('modo-ver', !esEditor());
   const badge = document.getElementById('modo-badge');
   if (badge) {
+    if(sesionRichard()){badge.textContent='Richard · Solo consulta';return;}
     if(sesionIrvin()){badge.textContent='Irvin · Solo consulta';return;}
     if (esEditor()) {
       badge.innerHTML = `<span style="color:var(--inv-fg-2e7d46,#2e7d46);font-weight:700;">✎ Editor</span> · <a href="#" onclick="salirModoEditor();return false;" style="color:var(--inv-fg-b03a2e,#b03a2e);text-decoration:underline;font-size:11px;">salir</a>`;
@@ -11035,7 +11037,7 @@ function pintarCuentaPatio(user){
   salir.hidden=!user;
   if(!user)return;
   const correo=user.email||'';
-  const nombre=({'raultractopartes@gmail.com':'Raúl','irvintractopartes@gmail.com':'Irvin','kenotractopartes@gmail.com':'Eugenio'})[correo.toLowerCase()]||correo||'Mi cuenta';
+  const nombre=({'raultractopartes@gmail.com':'Raúl','irvintractopartes@gmail.com':'Irvin','kenotractopartes@gmail.com':'Eugenio','ricardotractopartes@gmail.com':'Richard'})[correo.toLowerCase()]||correo||'Mi cuenta';
   salir.textContent=nombre+' · Cerrar sesión';
   salir.title=correo;
   salir.onclick=async function(){
@@ -11107,7 +11109,7 @@ window.desbloquearAcceso = function(){
   firebase.auth().signInWithEmailAndPassword(em, pw).then(function(){
     if(msg) msg.textContent='';
     // De paso, deja lista la pestaña de Ventas de Maura (mismo correo/contraseña).
-    if(!sesionIrvin() && typeof window.mauraLoginCon === 'function'){ try { window.mauraLoginCon(em, pw); } catch(e){} }
+    if(!sesionIrvin() && !sesionRichard() && typeof window.mauraLoginCon === 'function'){ try { window.mauraLoginCon(em, pw); } catch(e){} }
   }).catch(function(e){
     var c=(e && e.code) || '';
     if(msg) msg.textContent = (c.indexOf('wrong-password')>=0 || c.indexOf('invalid-cred')>=0 || c.indexOf('user-not-found')>=0)
@@ -16316,7 +16318,7 @@ var SAL_HIST = [{"p":"ALAMBRE","f":"2026-05-18","m":100.0,"t":"2 KILO ALAMBRE RE
 })();
 </script>
 
-<script defer src="/web/seguimientos.js?v=20261216-orden1"></script>
+<script defer src="/web/seguimientos.js?v=20261216-resp1"></script>
 <script defer src="/web/bandeja-piezas.js"></script>
 </body>
 </html>
