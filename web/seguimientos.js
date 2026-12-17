@@ -224,11 +224,62 @@ async function conectarMesa(auth,db,pintar,fallo){
  return {cerrar,guardar,tomar,linea}
 }
 
+const secciones={pendientes:'Pendientes',cliente:'Retomar compra',solicitada:'Piezas solicitadas',llegada:'Ya llegó',venta:'Ventas confirmadas'}
+const seccion=r=>r.tipo==='equipo'?'pendientes':r.tipo
+function tarjetas(raiz){
+ const css=document.createElement('style')
+ css.textContent=`
+ .tma.mesa .tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;gap:10px;margin:18px 0}
+ .tma.mesa .tabs button{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;min-height:82px;padding:14px;text-align:left;white-space:normal;line-height:1.2;font-size:clamp(16px,1.2vw,20px);font-weight:700;border-radius:13px}
+ .tma.mesa .tabs span{overflow-wrap:anywhere}
+ .tma.mesa .tabs b{font-size:26px;font-variant-numeric:tabular-nums;line-height:1.15;min-width:1.6em;text-align:center;border-radius:12px;padding:6px;background:color-mix(in srgb,currentColor 9%,transparent)}
+ .tma.mesa .tabs .conDatos:not(.sel){border-color:#39856d;box-shadow:inset 0 -3px #39856d}
+ .tma.mesa .tabs .conDatos b{background:#ffe1a1;color:#532f02}
+ .tma.mesa .tabs .sel{background:#154e40;color:white;border-color:#154e40;box-shadow:inset 0 -4px #60c5a1}
+ .tma.mesa .tabs button:is(:hover,:focus-visible){outline:2px solid #469a82;outline-offset:2px}
+ .tma.mesa .otros summary{padding:12px;cursor:pointer;font-weight:600}
+ @media(max-width:1150px){.tma.mesa .tabs button{flex-direction:column-reverse;align-items:flex-start;justify-content:flex-end;padding:10px}}
+ @media(max-width:820px){.tma.mesa .tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.tma.mesa .tabs button{flex-direction:row;align-items:center;justify-content:space-between;font-size:15px;min-height:66px;padding:9px}.tma.mesa .tabs b{font-size:21px}.tma.mesa .tabs button:last-child{grid-column:1/-1;min-height:50px}}
+ `
+ raiz.append(css)
+}
+function botonSeccion(btn,k,n,actual){
+ const nombre=secciones[k]||'Archivados'
+ const texto=k==='archivo'?nombre+' '+n:'<span>'+nombre+'</span> <b>'+n+'</b>'
+ return btn('tipo',k,texto,(actual===k?'sel ':'')+(n&&k!=='venta'&&k!=='archivo'?'conDatos':''),nombre+' '+n)
+}
+// Cada conversación activa ocupa una sola sección. Conservar las gestiones independientes.
+function distribuir(filas,archivo,clave,filtrar){
+ const orden=['llegada','pendientes','cliente','solicitada','venta']
+ const grupos=new Map(), resultado={archivo:[]}
+ for(const k of orden)resultado[k]=[]
+ for(const r of filas){
+  if(!filtrar(r)||!orden.includes(seccion(r)))continue
+  if(archivo.has(clave(r))){resultado.archivo.push(r);continue}
+  const contacto=r.telefonoVerificado&&r.telefono?'tel:'+r.telefono:r.hilo?'hilo:'+r.hilo:r.contactoId?'contacto:'+r.contactoId:'id:'+clave(r)
+  const id=JSON.stringify([r.linea,contacto])
+  if(!grupos.has(id))grupos.set(id,[])
+  grupos.get(id).push(r)
+ }
+ for(const registros of grupos.values()){
+  registros.sort((a,b)=>orden.indexOf(seccion(a))-orden.indexOf(seccion(b))||b.fecha-a.fecha)
+  const [principal,...otros]=registros
+  resultado[seccion(principal)].push({...principal,otros})
+ }
+ return k=>resultado[k]||[]
+}
+function mostrarFila(r,fila,abierto,clave){
+ const otros=r.otros||[]
+ if(!otros.length)return fila(r)
+ const abrir=otros.some(o=>[clave(o),'resumen:'+clave(o)].includes(abierto))
+ return fila(r)+'<details class="otros"'+(abrir?' open':'')+'><summary>Otros asuntos de este chat ('+otros.length+')</summary>'+otros.map(fila).join('')+'</details>'
+}
 async function montarMesa(raiz,auth,db,signal,lector){
 const control=new AbortController();raiz.innerHTML="<div id=\"tma-oportunidades\"><div class=\"tma mesa\" aria-label=\"Mesa de ventas\"></div></div>\n<style>\n.tma{color-scheme:light dark;--ink:light-dark(#153c36,#eaf6ef);--papel:light-dark(#fff,#1b302e);--bg:light-dark(#f6f6ef,#112321);--line:light-dark(#d9e1db,#425854);--sub:light-dark(#536962,#b2cac2);font:14px/1.4 -apple-system,BlinkMacSystemFont,Arial,sans-serif;color:var(--ink);background:var(--bg);border-radius:14px;overflow:hidden;container-type:inline-size;min-height:755px}\n.tma *{box-sizing:border-box;overflow-wrap:anywhere;min-width:0}\n.tma .brand,.tma .top,.tma .actions,.tma .tabs,.tma .notice{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}\n.tma .brand{background:light-dark(#123f39,#0b3731);color:#fff;padding:17px 4%;font-size:12px;font-weight:750;letter-spacing:1px}\n.tma .brand span{color:#ffe3a9;font-weight:500;letter-spacing:0}\n.tma .main{padding:22px 3%}\n.tma h2,.tma h3{font-weight:700;line-height:1.15;font-family:inherit;font-size:24px;letter-spacing:-.7px;margin:0;color:inherit}\n.tma h3{font-size:16px;letter-spacing:0;margin:12px 0}\n.tma small{display:block;font-size:12px;color:var(--sub);margin-top:5px}\n.tma button,.tma select,.tma input{font:inherit;color:inherit;background:var(--papel);border:1px solid var(--line);border-radius:8px;padding:9px 11px;max-width:100%}\n.tma label{font-size:13px}\n.tma .tabs{justify-content:flex-start;margin:20px 0 12px;gap:6px}\n.tma .tabs button{font-size:13px}\n.tma button.sel,.tma button.wa{background:light-dark(#10634c,#12604b);color:white;font-weight:650;border-color:transparent}\n.tma button:hover{box-shadow:inset 0 0 0 1px currentColor}\n.tma button.link{background:transparent;border:none;text-decoration:underline;text-underline-offset:3px}\n.tma input{width:100%;margin-bottom:14px}\n.tma .item,.tma .tit{display:grid;align-items:center;gap:12px;grid-template-columns:1fr 1.1fr 1.18fr 1.12fr;padding:var(--gap)}\n.tma article{background:var(--papel);border-bottom:1px solid var(--line)}\n.tma .tit{color:var(--sub);font-size:12px;font-weight:600;padding-block:8px}\n.tma strong,.tma b{font-size:15px;display:block}\n.tma .mot{font-weight:600;display:inline-block;font-size:13px;border-radius:6px;padding:5px 8px;color:light-dark(#805318,#ffda92);background:light-dark(#fff1d7,#523b1a)}\n.tma .equipo{color:light-dark(#204e90,#c0ddff);background:light-dark(#e8f2ff,#183c5f)}\n.tma .venta,.tma .notice,.tma .tienda{background:light-dark(#ddf4e9,#214b40);color:var(--ink)}\n.tma .notice{padding:10px;margin-bottom:10px}\n.tma .actions{font-size:12px;justify-content:flex-start;gap:2px}\n.tma .actions button{padding:8px}\n.tma .mesa{margin:0}\n.tma .hist{display:grid;gap:7px;padding:12px;background:var(--bg)}\n.tma .hist>div{justify-self:start;border:1px solid var(--line);padding:7px 12px;border-radius:12px;max-width:90%}\n.tma .hist .tienda{justify-self:end}\n.tma .hist small{margin:0 0 2px}\n.tma .item,.tma .tit{grid-template-columns:1fr 1.1fr 1.2fr 214px 76px}\n.tma .llegada{background:light-dark(#e2f4ef,#12483f);color:light-dark(#075741,#91eed4)}\n.tma .tools{display:flex;align-items:center;justify-content:flex-end}\n.tma .tools button{border:none;background:transparent;width:38px;height:40px;padding:0;font-size:17px}\n.tma .tools .x{color:light-dark(#c6172a,#ff8790);font:25px/1 Arial}\n.tma .tools .x:hover{background:light-dark(#fff1f2,#4a242a)}\n.tma .bar{display:flex;gap:6px;align-items:center;margin-bottom:12px;flex-wrap:wrap}\n.tma .bar input{margin:0;flex:1 1 180px}\n.tma .bar button{font-size:13px}\n.tma .pop{position:fixed;z-index:20;background:var(--papel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 8px 32px #0003;width:min(245px,92vw);max-height:90vh;overflow:auto}\n.tma .pop button{display:block;text-align:left;width:100%;border:none;padding:11px}\n.tma .pop small{padding:5px 11px 8px}\n.tma .pop button:hover{background:var(--bg)}\n.tma .notice{border-radius:10px}\n.tma .demo{margin-top:22px;border-top:1px solid var(--line);padding:13px 0;color:var(--sub);font-size:13px}\n.tma .demo button{margin:6px 0 0 8px}\n.tma .empty{padding:35px;text-align:center;color:var(--sub)}\n.tma article:hover{outline:1px solid var(--line)}\n@container(max-width:940px){.tma .tit{display:none}.tma .item{grid-template-columns:1fr 1fr;padding-right:92px;position:relative}.tma .tools{position:absolute;right:6px;top:6px}.tma .tabs button{flex:auto}}\n@container(max-width:620px){.tma .item{grid-template-columns:1fr;padding:14px;gap:10px}.tma .item>div:first-child{padding-right:85px}.tma .actions{font-size:13px}.tma button,.tma select,.tma .actions button{min-height:44px}.tma input,.tma select{font-size:16px}.tma h2{font-size:21px}.tma .main{padding-top:14px}.tma .tabs{margin-top:10px}.tma article{margin-bottom:8px;border-radius:10px}}\n</style>\n<style>\n.tma .resumen{margin:0 12px 14px;padding:18px;border:1px solid var(--line);border-radius:13px;background:var(--bg);line-height:1.5}\n.tma .rhead{display:flex;justify-content:space-between;align-items:center;gap:6px}\n.tma .rhead small{font-size:11px;font-weight:700;letter-spacing:1.2px}\n.tma .rhead h3{font-size:21px;margin:5px 0 12px}\n.tma .datos{display:grid;grid-template-columns:1.25fr 1fr .8fr;gap:8px}\n.tma .dato{background:var(--papel);padding:13px;border-radius:9px;border:1px solid var(--line)}\n.tma .dato small:first-child{margin:0 0 5px}\n.tma .acuerdo,.tma .paso{margin:12px 0;padding:6px 12px}\n.tma .paso{background:light-dark(#dbf4e9,#18443a);border-left:3px solid #1b9b75;padding:12px;border-radius:5px}\n.tma .resumen summary{cursor:pointer;font-weight:600;font-size:13px}\n.tma .resumen strong{display:inline;font-size:13px}\n.tma .filtros{display:flex;flex-wrap:wrap;align-items:end;gap:8px}\n.tma .filtros input,.tma .filtros select{display:block;margin:4px 0 0;width:100%}\n.tma .filtros label{flex:1 1 135px}\n.tma .pop button[data-action=resumen]{color:light-dark(#095846,#92e7cf);font-weight:700}\n.tma .actions [data-action=resumen]{font-weight:600}\n@container(max-width:620px){.tma .datos{grid-template-columns:1fr}.tma .resumen{margin:0 6px 8px;padding:10px}.tma .rhead h3{font-size:18px}.tma .rhead{align-items:start}}\n</style>\n";
 raiz.querySelector('style').insertAdjacentHTML('afterend',"<style>:host{display:block;min-width:0}\n.tma{color-scheme:inherit;--ink:var(--inv-fg-17140f,#302c25);--papel:var(--inv-bg-fff,#fff);--line:var(--inv-line-d8d2c4,#d8d2c4);--bg:var(--inv-bg-faf8f3,#faf8f3);--sub:light-dark(#454f49,#d5dfe4);min-height:0;background:transparent;border-radius:0;font-family:inherit;overflow:visible}\n.tma .brand{display:none}\n.tma .main{padding:0}\n.tma h2{font:700 30px/1.25 Georgia,serif;letter-spacing:normal;padding-left:14px;border-left:4px solid var(--inv-line-b03a2e,#715634)}\n.tma .top small{font-size:14px;margin:7px 0 0 18px}\n.tma button{cursor:pointer}\n.tma .tabs button{font-weight:600;padding:11px 15px}\n.tma button.sel{background:#214e40}\n.tma .bar{margin-bottom:16px}\n.tma .tit,.tma .item,.tma .empty{border:1px solid var(--line);background:var(--papel)}\n.tma .tit{background:var(--bg);border-radius:12px 12px 0 0;color:var(--ink)}.tma input::placeholder{color:var(--sub);opacity:1}\n.tma .item{border-top:0}\n.tma .empty{border-radius:12px;padding:32px 16px}\n.tma .empty strong{display:block;color:var(--ink);font-size:16px;margin-bottom:6px}\n.tma .pop{z-index:99999}\n.tma .demo{font-size:13px}\n.tma .tabs button[data-key=llegada]:not(.sel).nueva{border-color:#39835c;background:#e3f4e9;color:#175139}\n@container(max-width:940px){.tma .item{border:1px solid var(--line);border-radius:10px;margin-bottom:10px}}\n@container(max-width:620px){.tma h2{font-size:24px}.tma .tabs button{padding:8px}.tma .top button{font-size:13px}}\n</style>")
 const reloj=()=>Date.now()
-const labels={pendientes:'Pendientes',cliente:'Retomar compra',equipo:'Nos toca',venta:'Ventas confirmadas',solicitada:'Piezas solicitadas',llegada:'Ya llegó'}
+const labels=secciones
+tarjetas(raiz)
 const el=raiz.querySelector('.mesa')
 const estilo=document.createElement('style')
 estilo.textContent='.tma .demanda{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 18px}.tma .demanda small{width:100%;margin-bottom:4px}.tma .demanda button{font-size:13px;padding:7px 11px;white-space:normal;overflow-wrap:anywhere}.tma .tabs{flex-wrap:wrap}.tma .mot.solicitada{background:#fff1cf;color:#674100}'
@@ -296,7 +347,7 @@ function grupos(lista){
   piezas.get(familia).add(r.telefono)
  }
  const total=new Set(lista.map(r=>r.telefono)).size
- return '<div class="demanda">'+small('Clientes distintos por pieza · '+total+' en esta vista. Las coincidencias de inventario también aparecen en Ya llegó.')+
+ return '<div class="demanda">'+small('Clientes distintos por pieza · '+total+' en esta vista. Si entra una pieza compatible, el chat pasa a Ya llegó.')+
  [...piezas].sort((a,b)=>b[1].size-a[1].size||a[0].localeCompare(b[0],'es')).map(([nombre,clientes])=>btn('grupo',nombre,esc(nombre)+' · '+clientes.size,grupo===nombre?'sel':'')).join('')+'</div>'
 }
 function entrada(r,stock,altas){
@@ -314,14 +365,14 @@ function entrada(r,stock,altas){
 }
 function render(){
  el.style.setProperty('--gap','14px')
- const por=k=>filas.filter(filtrar).filter(r=>k==='archivo'?archivo.has(clave(r)):!archivo.has(clave(r))&&(k==='pendientes'?['cliente','equipo'].includes(r.tipo):k==='solicitada'?r.origenSolicitud:r.tipo===k))
- const filtrado=por(categoria).filter(r=>normal([r.nombre,r.pieza,r.folio,r.unidad,r.ficha?.motor,r.ficha?.marca].join(' ')).includes(normal(q.trim()))).sort((a,b)=>Number(!!b.prioridad)-Number(!!a.prioridad))
+ const por=distribuir(filas,archivo,clave,filtrar)
+ const filtrado=por(categoria).filter(r=>[r,...(r.otros||[])].some(o=>normal([o.nombre,o.pieza,o.folio,o.unidad,o.ficha?.motor,o.ficha?.marca].join(' ')).includes(normal(q.trim())))).sort((a,b)=>Number(!!b.prioridad)-Number(!!a.prioridad))
  if(grupo&&!filtrado.some(r=>(r.grupo||r.pieza)===grupo))grupo=''
  const listado=grupo?filtrado.filter(r=>(r.grupo||r.pieza)===grupo):filtrado
- const tab=k=>btn('tipo',k,(labels[k]||'Archivados')+' '+(k==='solicitada'?new Set(por(k).map(r=>r.telefono)).size:por(k).length),k===categoria?'sel':'')
+ const tab=k=>botonSeccion(btn,k,por(k).length,categoria)
  const cabecera='<div class="brand">TRACTOPARTES MAGAÑA <span>Mesa de ventas</span></div><div class="main"><div class="top"><div><h2>Seguimiento de clientes</h2>'+small(persona==='Irvin'?'Línea de Irvin':'Línea compartida · Raúl y Daniel')+(lector?small('Solo consulta'):'')+'</div>'+btn('alternar','','Probar con ejemplos')+'</div>'
  const tabla='<div class="tit"><span>Cliente y consulta</span><span>'+(['llegada','solicitada'].includes(categoria)?'Pieza solicitada':'Pieza y precio')+'</span><span>'+(categoria==='llegada'?'Llegada y acuerdo':'Motivo')+'</span><span>Acciones</span></div>'
- el.innerHTML=cabecera+'<div class="tabs">'+Object.keys(labels).filter(k=>k!=='solicitada'||persona==='Irvin').map(tab).join('')+'</div><div class="bar"><input type="search" aria-label="Buscar" placeholder="Buscar cliente, pieza o folio">'+btn('filtros','','Filtros'+(Object.values(filtros).some(Boolean)?' •':''))+tab('archivo')+'</div>'+controles()+balance()+(categoria==='solicitada'?grupos(filtrado):'')+'<div aria-live="polite">'+(aviso?'<div class="notice">'+aviso+btn('cerrar','','Cerrar','link')+'</div>':'')+'</div>'+(!local?'':'')+(listado.length?tabla+listado.map(fila).join(''):'<div class="empty">'+(q?'Sin coincidencias':categoria==='llegada'?'<strong>Sin coincidencias nuevas</strong>Cuando entre una pieza solicitada, aquí aparecerán el cliente y su consulta.':!filas.length?'<strong>Sin seguimientos por ahora</strong>WhatsApp pendiente de conexión. Los ejemplos se mantienen separados.':'Sin registros en esta vista')+'</div>')+'<div class="demo">'+(lector?'Solo consulta · Línea compartida':'La × archiva sin borrar. Clic derecho o ⋯ para más opciones.')+'</div></div>'
+ el.innerHTML=cabecera+'<div class="tabs">'+Object.keys(labels).map(tab).join('')+'</div><div class="bar"><input type="search" aria-label="Buscar" placeholder="Buscar cliente, pieza o folio">'+btn('filtros','','Filtros'+(Object.values(filtros).some(Boolean)?' •':''))+tab('archivo')+'</div>'+controles()+balance()+(categoria==='solicitada'?grupos(filtrado):'')+'<div aria-live="polite">'+(aviso?'<div class="notice">'+aviso+btn('cerrar','','Cerrar','link')+'</div>':'')+'</div>'+(!local?'':'')+(listado.length?tabla+listado.map(r=>mostrarFila(r,fila,abierto,clave)).join(''):'<div class="empty">'+(q?'Sin coincidencias':categoria==='llegada'?'<strong>Sin coincidencias nuevas</strong>Cuando entre una pieza solicitada, aquí aparecerán el cliente y su consulta.':!filas.length?'<strong>Sin seguimientos por ahora</strong>WhatsApp pendiente de conexión. Los ejemplos se mantienen separados.':'Sin registros en esta vista')+'</div>')+'<div class="demo">'+(lector?'Solo consulta · Línea compartida':'La × archiva sin borrar. Clic derecho o ⋯ para más opciones.')+'</div></div>'
  if(por('llegada').length)el.querySelector('[data-key=llegada]').classList.add('nueva')
  el.querySelector('input[type=search]').value=q
  el.querySelectorAll('[data-action="tipo"]').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('sel'))))
@@ -398,14 +449,14 @@ function refrescar(){
  const motivos={archivar:'Archivado',atendido:'Ya atendido',llamada:'Resuelto por llamada'}
  for(const c of actual.casos)if(Object.hasOwn(motivos,c.estadoArchivo))archivo.set(c.id,motivos[c.estadoArchivo])
  filas=actual.casos.filter(c=>!c.cerrado&&!c.baja&&c.estado!=='sinStock'&&Array.isArray(c.eventos)&&['cliente','equipo','venta'].includes(c.tipo)&&c.validado===true)
- if(persona==='Irvin'){
-  const pedidos=actual.casos.filter(r=>r.fuente==='faltantes-v1'&&r.linea==='Irvin'&&r.tipo==='solicitada'&&r.validado&&r.vigente&&!r.cerrado&&!r.baja&&!r.venta&&!r.avisado&&r.estado==='sinStock'&&Array.isArray(r.eventos)&&r.telefonoVerificado)
+ {
+  const pedidos=actual.casos.filter(r=>r.fuente==='faltantes-v1'&&r.linea===actual.linea&&r.tipo==='solicitada'&&r.validado&&r.vigente&&!r.cerrado&&!r.baja&&!r.venta&&!r.avisado&&r.estado==='sinStock'&&Array.isArray(r.eventos)&&r.telefonoVerificado)
   for(const pedido of pedidos.sort((a,b)=>b.fecha-a.fecha)){
    const r={...pedido,origenSolicitud:true}
    filas.push(entrada(r,stock,altas)||r)
   }
  }
- if(stock&&altas?.revision===stock.revision)filas.push(...recuperados(actual.casos.filter(c=>c.estado==='sinStock'&&Array.isArray(c.eventos)),stock,altas,persona))
+ if(stock&&altas?.revision===stock.revision)filas.push(...recuperados(actual.casos.filter(c=>c.fuente!=='faltantes-v1'&&c.estado==='sinStock'&&Array.isArray(c.eventos)),stock,altas,persona))
  render()
  if((!stock||altas?.revision!==stock.revision)&&el.querySelector('.main'))el.querySelector('.main').append('Ya llegó pendiente de verificar existencias.')
 }
@@ -534,6 +585,8 @@ function sintetizar(r,hoy=Date.now()){
   acuerdo='Hay un indicio de pago sin conciliar.';accion='Comprobar el pago antes de contactar.'
  }else if(r.tipo==='llegada'){
   acuerdo=r.resumen||'No había existencia al consultar.';accion='Comparar la pieza '+r.unidad+' con lo solicitado y verificar disponibilidad antes de avisar.'
+ }else if(r.tipo==='solicitada'){
+  acuerdo=r.resumen;accion='Si encontraste una pieza, confirma modelo y compatibilidad con el cliente antes de ofrecerla.'
  }else if(r.tipo==='equipo'){
   acuerdo='Quedó pendiente de la tienda. '+r.motivo+'.';accion=r.motivo+' y comprobar si ya se resolvió por teléfono.'
  }else{
@@ -645,7 +698,8 @@ for(const r of casos){
   r.eventos.at(-2).ts=r.pagadaEn-60000;r.eventos.at(-1).ts=r.pagadaEn
  }
 }
-const labels={pendientes:'Pendientes',cliente:'Retomar compra',equipo:'Nos toca',venta:'Ventas confirmadas',llegada:'Ya llegó'}
+const labels=secciones
+tarjetas(raiz)
 const el=raiz.querySelector('.mesa')
 const persona=linea==='Irvin'?'Irvin':'Raúl';let categoria='pendientes',abierto='',aviso='',q='',extra=false,filas=[]
 const fecha=d=>Date.parse(d+'T12:00:00-06:00')
@@ -720,13 +774,15 @@ function fila(r){
 }
 function render(){
  el.style.setProperty('--gap','14px')
- filas=practica?[...casos.filter(r=>permitido(r.linea,persona)),...recuperados(historial,catalogo,estado,persona)]:[]
- const por=k=>filas.filter(filtrar).filter(r=>k==='archivo'?archivo.has(clave(r)):!archivo.has(clave(r))&&(k==='pendientes'?['cliente','equipo'].includes(r.tipo):r.tipo===k))
- const listado=por(categoria).filter(r=>normal([r.nombre,r.pieza,r.folio,r.unidad,r.ficha?.motor,r.ficha?.marca].join(' ')).includes(normal(q.trim()))).sort((a,b)=>Number(!!b.prioridad)-Number(!!a.prioridad))
- const tab=k=>btn('tipo',k,(labels[k]||'Archivados')+' '+por(k).length,k===categoria?'sel':'')
+ const llegadas=recuperados(historial,catalogo,estado,persona)
+ const solicitudes=historial.filter(r=>permitido(r.linea,persona)&&!llegadas.some(l=>l.id===r.id)).map(r=>({...r,tipo:'solicitada',pieza:r.ficha.titulo,motivo:'Sin existencia',vendedor:persona}))
+ filas=practica?[...casos.filter(r=>permitido(r.linea,persona)),...llegadas,...solicitudes]:[]
+ const por=distribuir(filas,archivo,clave,filtrar)
+ const listado=por(categoria).filter(r=>[r,...(r.otros||[])].some(o=>normal([o.nombre,o.pieza,o.folio,o.unidad,o.ficha?.motor,o.ficha?.marca].join(' ')).includes(normal(q.trim())))).sort((a,b)=>Number(!!b.prioridad)-Number(!!a.prioridad))
+ const tab=k=>botonSeccion(btn,k,por(k).length,categoria)
  const cabecera='<div class="brand">TRACTOPARTES MAGAÑA <span>'+(practica?'Práctica · Datos ficticios':'Mesa de ventas')+'</span></div><div class="main"><div class="top"><div><h2>Seguimiento de clientes</h2>'+small(persona==='Irvin'?'Línea de Irvin':'Línea compartida · Raúl y Daniel')+'</div>'+btn('alternar','',practica?'Salir de práctica':'Probar con ejemplos')+'</div>'
  const tabla='<div class="tit"><span>Cliente y consulta</span><span>'+(categoria==='llegada'?'Pieza solicitada':'Pieza y precio')+'</span><span>'+(categoria==='llegada'?'Llegada y acuerdo':'Motivo')+'</span><span>Acciones</span></div>'
- el.innerHTML=cabecera+(practica?'<div class="notice">Los ejemplos son ficticios y se reinician al salir.</div>':'')+'<div class="tabs">'+Object.keys(labels).map(tab).join('')+'</div><div class="bar"><input type="search" aria-label="Buscar" placeholder="Buscar cliente, pieza o folio">'+btn('filtros','','Filtros'+(Object.values(filtros).some(Boolean)?' •':''))+tab('archivo')+'</div>'+controles()+balance()+'<div aria-live="polite">'+(aviso?'<div class="notice">'+aviso+btn('cerrar','','Cerrar','link')+'</div>':'')+'</div>'+(!local?small('Archivo temporal. Este navegador no permite guardarlo.'):'')+(listado.length?tabla+listado.map(fila).join(''):'<div class="empty">'+(q?'Sin coincidencias':practica?'Sin registros en esta vista':'WhatsApp pendiente de conexión. Puedes explorar la mesa con ejemplos ficticios.')+'</div>')+(practica?'<div class="demo">La × archiva sin borrar. Clic derecho o ⋯ para más opciones.'+(categoria==='llegada'?'<br>Prueba de inventario '+btn('simular','',extra?'Simular salida del radiador':'Simular llegada de radiador'):'')+'</div>':'')+'</div>'
+ el.innerHTML=cabecera+(practica?'<div class="notice">Los ejemplos son ficticios y se reinician al salir.</div>':'')+'<div class="tabs">'+Object.keys(labels).map(tab).join('')+'</div><div class="bar"><input type="search" aria-label="Buscar" placeholder="Buscar cliente, pieza o folio">'+btn('filtros','','Filtros'+(Object.values(filtros).some(Boolean)?' •':''))+tab('archivo')+'</div>'+controles()+balance()+'<div aria-live="polite">'+(aviso?'<div class="notice">'+aviso+btn('cerrar','','Cerrar','link')+'</div>':'')+'</div>'+(!local?small('Archivo temporal. Este navegador no permite guardarlo.'):'')+(listado.length?tabla+listado.map(r=>mostrarFila(r,fila,abierto,clave)).join(''):'<div class="empty">'+(q?'Sin coincidencias':practica?'Sin registros en esta vista':'WhatsApp pendiente de conexión. Puedes explorar la mesa con ejemplos ficticios.')+'</div>')+(practica?'<div class="demo">La × archiva sin borrar. Clic derecho o ⋯ para más opciones.'+(['llegada','solicitada'].includes(categoria)?'<br>Prueba de inventario '+btn('simular','',extra?'Simular salida del radiador':'Simular llegada de radiador'):'')+'</div>':'')+'</div>'
  el.querySelector('input[type=search]').value=q
  el.querySelectorAll('[data-action="tipo"]').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('sel'))))
 }
@@ -769,7 +825,7 @@ el.onclick=e=>{
    archivo.set(k,{archivar:'Archivado',llamada:'Resuelto por llamada',atendido:'Ya atendido'}[a]);guardar();abierto=''
    aviso=esc(r.nombre)+' · '+archivo.get(k)+(r.tipo==='venta'?'. La venta se conserva.':'')+btn('restaurar',k,'Deshacer','link')
   }
-  if(a==='restaurar'){archivo.delete(k);guardar();abierto='';aviso='Restaurado en '+labels[r.tipo]}
+  if(a==='restaurar'){archivo.delete(k);guardar();abierto='';aviso='Restaurado en '+labels[seccion(r)]}
   if(a==='whatsapp')aviso='Práctica sin envío. No se abrió WhatsApp.'
  }
  render()
