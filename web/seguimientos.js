@@ -366,13 +366,14 @@ function entrada(r,stock,altas){
 function render(){
  el.style.setProperty('--gap','14px')
  const por=distribuir(filas,archivo,clave,filtrar)
- const filtrado=por(categoria).filter(r=>[r,...(r.otros||[])].some(o=>normal([o.nombre,o.pieza,o.folio,o.unidad,o.ficha?.motor,o.ficha?.marca].join(' ')).includes(normal(q.trim())))).sort((a,b)=>Number(!!b.prioridad)-Number(!!a.prioridad))
+ const numero=/^\+?[\d\s().-]+$/.test(q.trim())?q.replace(/\D/g,''):''
+ const filtrado=por(categoria).filter(r=>[r,...(r.otros||[])].some(o=>(numero&&o.telefonoVerificado===true&&/^52[2-9][0-9]{9}$/.test(o.telefono||'')&&String(o.telefono).includes(numero))||normal([o.nombre,o.pieza,o.folio,o.unidad,o.ficha?.motor,o.ficha?.marca].join(' ')).includes(normal(q.trim())))).sort((a,b)=>Number(!!b.prioridad)-Number(!!a.prioridad))
  if(grupo&&!filtrado.some(r=>(r.grupo||r.pieza)===grupo))grupo=''
  const listado=grupo?filtrado.filter(r=>(r.grupo||r.pieza)===grupo):filtrado
  const tab=k=>botonSeccion(btn,k,por(k).length,categoria)
  const cabecera='<div class="brand">TRACTOPARTES MAGAÑA <span>Mesa de ventas</span></div><div class="main"><div class="top"><div><h2>Seguimiento de clientes</h2>'+small(persona==='Irvin'?'Línea de Irvin':'Línea compartida · Raúl y Daniel')+(lector?small('Solo consulta'):'')+'</div>'+btn('alternar','','Probar con ejemplos')+'</div>'
  const tabla='<div class="tit"><span>Cliente y consulta</span><span>'+(['llegada','solicitada'].includes(categoria)?'Pieza solicitada':'Pieza y precio')+'</span><span>'+(categoria==='llegada'?'Llegada y acuerdo':'Motivo')+'</span><span>Acciones</span></div>'
- el.innerHTML=cabecera+'<div class="tabs">'+Object.keys(labels).map(tab).join('')+'</div><div class="bar"><input type="search" aria-label="Buscar" placeholder="Buscar cliente, pieza o folio">'+btn('filtros','','Filtros'+(Object.values(filtros).some(Boolean)?' •':''))+tab('archivo')+'</div>'+controles()+balance()+(categoria==='solicitada'?grupos(filtrado):'')+'<div aria-live="polite">'+(aviso?'<div class="notice">'+aviso+btn('cerrar','','Cerrar','link')+'</div>':'')+'</div>'+(!local?'':'')+(listado.length?tabla+listado.map(r=>mostrarFila(r,fila,abierto,clave)).join(''):'<div class="empty">'+(q?'Sin coincidencias':categoria==='llegada'?'<strong>Sin coincidencias nuevas</strong>Cuando entre una pieza solicitada, aquí aparecerán el cliente y su consulta.':!filas.length?'<strong>Sin seguimientos por ahora</strong>WhatsApp pendiente de conexión. Los ejemplos se mantienen separados.':'Sin registros en esta vista')+'</div>')+'<div class="demo">'+(lector?'Solo consulta · Línea compartida':'La × archiva sin borrar. Clic derecho o ⋯ para más opciones.')+'</div></div>'
+ el.innerHTML=cabecera+'<div class="tabs">'+Object.keys(labels).map(tab).join('')+'</div><div class="bar"><input type="search" aria-label="Buscar" placeholder="Buscar cliente, teléfono, pieza o folio">'+btn('filtros','','Filtros'+(Object.values(filtros).some(Boolean)?' •':''))+tab('archivo')+'</div>'+controles()+balance()+(categoria==='solicitada'?grupos(filtrado):'')+'<div aria-live="polite">'+(aviso?'<div class="notice">'+aviso+btn('cerrar','','Cerrar','link')+'</div>':'')+'</div>'+(!local?'':'')+(listado.length?tabla+listado.map(r=>mostrarFila(r,fila,abierto,clave)).join(''):'<div class="empty">'+(q?'Sin coincidencias':categoria==='llegada'?'<strong>Sin coincidencias nuevas</strong>Cuando entre una pieza solicitada, aquí aparecerán el cliente y su consulta.':!filas.length?'<strong>Sin seguimientos por ahora</strong>WhatsApp pendiente de conexión. Los ejemplos se mantienen separados.':'Sin registros en esta vista')+'</div>')+'<div class="demo">'+(lector?'Solo consulta · Línea compartida':'La × archiva sin borrar. Clic derecho o ⋯ para más opciones.')+'</div></div>'
  if(por('llegada').length)el.querySelector('[data-key=llegada]').classList.add('nueva')
  el.querySelector('input[type=search]').value=q
  el.querySelectorAll('[data-action="tipo"]').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('sel'))))
@@ -441,6 +442,14 @@ el.onclick=async e=>{
 }
 let reintento,archivo=new Map(),local=true,pendiente=false,actual=null,api=null,fin=false,stock=null,altas=null
 function escucharUI(obj,tipo,fn){obj.addEventListener(tipo,fn,{signal:control.signal})}
+// Solo presentación de la línea autorizada. El chat y el teléfono original no cambian.
+function conCelular(r){
+ if(r.telefonoVerificado!==true||!/^52[2-9][0-9]{9}$/.test(r.telefono||''))return r
+ const celular='+'+r.telefono
+ const nombre=String(r.nombre||'').trim()
+ if(nombre.replace(/\D/g,'').includes(String(r.telefono).slice(2)))return r
+ return {...r,nombre:(!nombre||/^WhatsApp\s*·\s*\d{4}$/i.test(nombre)?'WhatsApp':nombre)+' · '+celular}
+}
 function refrescar(){
  if(fin)return
  if(!actual){abierto='';aviso='';el.textContent='Verificando sesión y conexión…';filas=[];archivo.clear();return}
@@ -457,6 +466,7 @@ function refrescar(){
   }
  }
  if(stock&&altas?.revision===stock.revision)filas.push(...recuperados(actual.casos.filter(c=>c.fuente!=='faltantes-v1'&&c.estado==='sinStock'&&Array.isArray(c.eventos)),stock,altas,persona))
+ filas=filas.map(conCelular)
  render()
  if((!stock||altas?.revision!==stock.revision)&&el.querySelector('.main'))el.querySelector('.main').append('Ya llegó pendiente de verificar existencias.')
 }
