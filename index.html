@@ -167,8 +167,17 @@
 
   /* El pin: finito, con puntita — como lo pidió Keno */
   .env-pin { filter:drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
-  .env-pin .num { position:absolute; top:3px; left:0; width:100%; text-align:center;
-                  font-family:Arial; font-size:10px; font-weight:900; color:var(--inv-fg-fff,#fff); }
+  #env-mapa .env-total-ciudad { background:#103f39; border:2px solid white; box-sizing:border-box;
+    border-radius:50%; color:white; font:800 14px Arial; display:grid; place-items:center;
+    box-shadow:0 0 0 3px #37d9aa55,0 3px 8px #001a2060; }
+  #env-mapa .env-total-ciudad:hover { background:#087d64; }
+  #env-vista { cursor:pointer; padding:6px 9px; }
+  @media(max-width:820px){
+    #env-tel { overflow-y:auto; }
+    #env-tel .env-cuerpo { min-height:65vh; }
+    #env-tel .env-busca { min-width:0; max-width:100%; box-sizing:border-box; }
+    #env-tel .env-barra { gap:6px; }
+  }
 
   /* Hoja de captura */
   #env-form { position:fixed; inset:0; z-index:100002; background:rgba(15,20,23,.72); display:none; overflow:auto; padding:18px 12px 40px; }
@@ -13156,6 +13165,11 @@ function _burroPicado(d, ev){
       <input class="env-busca" id="env-q-ciudad" style="width:100%" placeholder="📍 ciudad o estado…" autocomplete="off">
       <div class="env-lista" id="env-lc"></div>
     </div>
+    <select id="env-vista" class="env-chip" aria-label="Vista del mapa">
+      <option value="pines">Todos los pines</option>
+      <option value="ciudad">Por ciudad</option>
+    </select>
+    <button type="button" id="env-ver-todo" class="env-export">Centrar envíos</button>
     <span class="env-chip" id="env-cuenta">—</span>
     <button class="env-export" onclick="envExcel()"  title="Bajar todos los envíos a Excel con sus métricas">⬇️ Excel</button>
     <button class="env-export" onclick="envPDF()"    title="Bajar el reporte en PDF">⬇️ PDF</button>
@@ -14624,14 +14638,13 @@ function _burroPicado(d, ev){
   }
 
   // El pin finito, con puntita, del color de su paquetería.
-  function icono(color, n){
+  function icono(color){
     return L.divIcon({
-      className:'env-pin', iconSize:[20,30], iconAnchor:[10,30], popupAnchor:[0,-28],
+      className:'env-pin', iconSize:[20,30], iconAnchor:[10,15], popupAnchor:[0,-14],
       html:'<svg width="20" height="30" viewBox="0 0 20 30" xmlns="http://www.w3.org/2000/svg">'
          + '<path d="M10 0C4.9 0 .8 4.1.8 9.2.8 16.1 10 30 10 30s9.2-13.9 9.2-20.8C19.2 4.1 15.1 0 10 0z" '
          + 'fill="'+color+'" stroke="#fff" stroke-width="1.6"/>'
          + '<circle cx="10" cy="9.2" r="3.4" fill="#fff"/></svg>'
-         + (n > 1 ? '<div class="num" style="top:5px;color:'+color+';">'+n+'</div>' : '')
     });
   }
 
@@ -14646,55 +14659,117 @@ function _burroPicado(d, ev){
     });
   }
 
-  window.envPintar = function(){
-    var lista = filtrados();
-    var cta = document.getElementById('env-cuenta');
-    if(cta) cta.textContent = lista.length + (lista.length===1 ? ' envío' : ' envíos');
+  // Solo se desplaza el dibujo. La punta de la guía queda en la coordenada guardada.
+  function puntoEnvio(e){
+    if(!String(e.lat ?? '').trim() || !String(e.lon ?? '').trim()) return null;
+    var a=Number(e.lat), b=Number(e.lon);
+    return Math.abs(a)<=90 && Math.abs(b)<=180 && (a || b) ? [a,b] : null;
+  }
 
-    if(_capa){
-      _capa.clearLayers();
-      // Un pin por ciudad + paquetería: si mandaron 6 veces lo mismo a
-      // Guadalajara con Castores, es UN pin con un 6, no seis encimados.
-      var grupos = {}, porCiudad = {};
-      lista.forEach(function(e){
-        if(e.lat == null || e.lon == null) return;
-        var c = norm(e.ciudad), k = c + '|' + e.paq;
-        (grupos[k] = grupos[k] || { e:e, n:0, total:0, ciudad:c });
-        grupos[k].n++; grupos[k].total += Number(e.costo)||0;
-        (porCiudad[c] = porCiudad[c] || {})[e.paq] = 1;
-      });
-      // ⚠️ Si a una ciudad se mandó con VARIAS paqueterías, los pines caen en
-      //    la MISMA coordenada y solo se ve el de hasta arriba — Keno lo cachó
-      //    con Michoacán: había Paquete Express y Tres Guerras y solo salía uno.
-      //    Se abren en abanico alrededor del punto, separados por PIXELES (no
-      //    por grados), para que la separación se vea igual en cualquier zoom.
-      var puestos = {};
-      Object.keys(grupos).forEach(function(k){
-        var g = grupos[k], p = paqDe(g.e.paq);
-        var prom = g.total / g.n;
-        var cuantas = Object.keys(porCiudad[g.ciudad] || {}).length;
-        var pos = [g.e.lat, g.e.lon];
-        if(cuantas > 1){
-          var i = (puestos[g.ciudad] = (puestos[g.ciudad] || 0)); puestos[g.ciudad]++;
-          var ang = (Math.PI * 2 * i) / cuantas - Math.PI/2, r = 17 + cuantas * 2;
-          var pt = _map.latLngToLayerPoint(pos);
-          var nuevo = _map.layerPointToLatLng(
-            L.point(pt.x + Math.cos(ang) * r, pt.y + Math.sin(ang) * r));
-          pos = [nuevo.lat, nuevo.lng];
-        }
-        L.marker(pos, { icon: icono(p.color, g.n) }).addTo(_capa)
-         .bindPopup('<div style="font-family:Arial;font-size:13px;min-width:170px">'
-           + '<div style="font-weight:800;font-size:14px;margin-bottom:2px">'+esc(g.e.ciudad)+'</div>'
-           + '<div style="color:var(--inv-fg-6b6459,#6b6459);margin-bottom:6px">'+esc(g.e.estado||'')
-           + (g.e.km ? ' · '+g.e.km+' km' : '')+'</div>'
-           + '<div><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+p.color+'"></span> '
-           + '<b>'+esc(p.nombre)+'</b></div>'
-           + '<div style="margin-top:4px">'+g.n+(g.n===1?' envío':' envíos')+' · promedio <b>'+pesos(prom)+'</b></div>'
-           + '</div>');
-      });
+  var primerEncuadre=true;
+  function encuadrarEnvios(){
+    if(!_map) return;
+    var puntos=filtrados().map(puntoEnvio).filter(Boolean);
+    if(!puntos.length) return;
+    var margen=Math.min(94,Math.floor(Math.min(_map.getSize().x,_map.getSize().y)/4));
+    _map.fitBounds(puntos,{padding:[margen,margen],maxZoom:11,animate:false});
+  }
+  document.getElementById('env-ver-todo').onclick=encuadrarEnvios;
+  document.getElementById('env-vista').onchange=function(){ envPintar(); };
+
+  function dibujarEnvios(lista){
+    var ciudades=new Map(), sinPunto=0, conNombre=0;
+    lista.forEach(function(e){
+      var pos=puntoEnvio(e);
+      if(!pos) sinPunto++;
+      var clave=JSON.stringify([norm(e.ciudad)||pos,norm(e.estado)]);
+      if(norm(e.ciudad) && !ciudades.has(clave)) conNombre++;
+      if(!ciudades.has(clave)) ciudades.set(clave,{ejemplo:e,filas:[],puntos:[]});
+      var g=ciudades.get(clave);
+      g.filas.push(e);
+      if(pos) g.puntos.push({e:e,pos:pos});
+    });
+    document.getElementById('env-cuenta').textContent=lista.length+(lista.length===1?' envío':' envíos')+
+      ' · '+conNombre+(conNombre===1?' ciudad':' ciudades')+(sinPunto?' · '+sinPunto+' sin ubicación':'');
+    if(!_capa) return;
+    _capa.clearLayers();
+    var resumen=document.getElementById('env-vista').value==='ciudad';
+    var grupos=Array.from(ciudades.values()).filter(function(g){return g.puntos.length;});
+    // Reservar primero los centros. Buscar espacio en anillos de píxeles,
+    // también cuando se tocan dos ciudades distintas al alejar el mapa.
+    var ocupados=new Map();
+    function celda(x,y){return Math.floor(x/56)+','+Math.floor(y/56);}
+    function reservar(p,r){
+      var k=celda(p.x,p.y);
+      if(!ocupados.has(k)) ocupados.set(k,[]);
+      ocupados.get(k).push({p:p,r:r});
+      return p;
     }
+    reservar(_map.latLngToLayerPoint([ORIGEN.lat,ORIGEN.lon]),14);
+    function libre(p,r){
+      for(var x=-1;x<=1;x++) for(var y=-1;y<=1;y++){
+        var zona=ocupados.get(celda(p.x+x*56,p.y+y*56));
+        if(zona && zona.some(function(o){return p.distanceTo(o.p)<r+o.r+3;})) return false;
+      }
+      return true;
+    }
+    var turnos=new Map();
+    function sitio(base,r){
+      if(libre(base,r)) return reservar(base,r);
+      var k=base.x+','+base.y+','+r, i=turnos.get(k)||0;
+      for(;;i++){
+        var a=i*2.399963, radio=2*r+12*Math.sqrt(i+1);
+        var p=base.add([Math.round(radio*Math.cos(a)),Math.round(radio*Math.sin(a))]);
+        if(libre(p,r)){turnos.set(k,i+1);return reservar(p,r);}
+      }
+    }
+    function colocar(pos,icono,r,titulo,contenido){
+      var base=_map.latLngToLayerPoint(pos), centro=icono.options.className==='env-pin'?base.subtract([0,15]):base, p=sitio(centro,r);
+      if(!centro.equals(p)){
+        L.polyline([pos,_map.layerPointToLatLng(p)],{weight:1.5,color:'#21584e',opacity:.65,interactive:false}).addTo(_capa);
+      }
+      L.marker(_map.layerPointToLatLng(p),{icon:icono,title:titulo,riseOnHover:true})
+        .addTo(_capa).bindTooltip(esc(titulo)).bindPopup(contenido,{maxHeight:205});
+    }
+    function destino(e){return [e.ciudad,e.estado].filter(Boolean).join(', ')||'Destino';}
+    function empresa(e){return e.paq==='otra' && e.otra ? e.otra : paqDe(e.paq).nombre;}
+    grupos.forEach(function(g){
+      var n=g.filas.length;
+      if(!resumen && n===1) return;
+      var r=Math.min(26,15+Math.floor(Math.log2(n)*2));
+      var titulo=destino(g.ejemplo)+' · '+n+(n===1?' envío':' envíos');
+      var detalle='<b>'+esc(titulo)+'</b>', porEmpresa=new Map();
+      g.filas.forEach(function(e){
+        var nombre=empresa(e), item=porEmpresa.get(nombre)||{n:0,total:0};
+        item.n++;item.total+=Number(e.costo)||0;porEmpresa.set(nombre,item);
+      });
+      porEmpresa.forEach(function(item,nombre){
+        detalle+='<br>'+esc(nombre)+' · '+item.n+' · promedio '+pesos(item.total/item.n);
+      });
+      if(n>g.puntos.length) detalle+='<br>'+(n-g.puntos.length)+' sin ubicación';
+      var icon=L.divIcon({className:'env-total-ciudad',iconSize:[2*r,2*r],html:String(n),popupAnchor:[0,-r]});
+      colocar(g.puntos[0].pos,icon,r,titulo,detalle);
+    });
+    if(!resumen) grupos.forEach(function(g){
+      g.puntos.forEach(function(f){
+        var e=f.e, titulo=destino(e)+' · '+(e.pieza||'Envío');
+        var detalle='<b>'+esc(titulo)+'</b><br>'+esc(empresa(e))+' · '+pesos(e.costo)
+          +'<br>'+esc(e.fecha||'')+(e.km?' · '+esc(e.km)+' km':'');
+        colocar(f.pos,icono(paqDe(e.paq).color),14,titulo,detalle);
+      });
+    });
+    if(primerEncuadre && grupos.length){
+      primerEncuadre=false;
+      encuadrarEnvios();
+    }
+  }
+
+  window.envPintar = function(){
+    var lista=filtrados();
+    dibujarEnvios(lista);
     pintarLado(lista);
   };
+
 
   function pintarLado(lista){
     var el = document.getElementById('env-lado');
