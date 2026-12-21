@@ -2299,7 +2299,7 @@ function aplicarModo() {
   const badge = document.getElementById('modo-badge');
   if (badge) {
     if(sesionRichard()){badge.textContent='Richard · Consulta y subir fotos y videos';return;}
-    if(sesionIrvin()){badge.textContent='Irvin · Solo consulta';return;}
+    if(sesionIrvin()){badge.textContent='Irvin · Consulta y subir fotos y videos';return;}
     if (esEditor()) {
       badge.innerHTML = `<span style="color:var(--inv-fg-2e7d46,#2e7d46);font-weight:700;">✎ Editor</span> · <a href="#" onclick="salirModoEditor();return false;" style="color:var(--inv-fg-b03a2e,#b03a2e);text-decoration:underline;font-size:11px;">salir</a>`;
     } else {
@@ -5180,7 +5180,7 @@ function renderModalFotos(){
   var body = document.getElementById('fotos-body');
   if (!body || !_piezaFotosId) return;
   var media = mediaDePieza(_piezaFotosId);
-  var soloAltaMedia = !!sesionRichard();
+  var soloAltaMedia = !!(sesionRichard() || sesionIrvin());
   document.getElementById('fotos-input').accept = soloAltaMedia ? 'image/*,video/mp4,video/quicktime,video/webm,video/x-m4v,video/3gpp' : 'image/*,video/*';
   var link = linkFichaPieza(_piezaFotosId);
   var key = _modelKeyDeId(_piezaFotosId);
@@ -5424,8 +5424,8 @@ function subirConProgreso(ref, archivo, etiqueta){
   });
 }
 
-// El permiso de Ricardo permite añadir solo en el siguiente lugar libre.
-async function agregarMediaRichard(p, archivoMedia, archivo){
+// Ricardo e Irvin pueden añadir solo en el siguiente lugar libre.
+async function agregarMediaSinEditar(p, archivoMedia, archivo){
   var db=firebase.database(), ficha=db.ref('fichas_publicas/'+p.id);
   var datos=(await ficha.once('value')).val();
   if(!datos || (datos.modelKey||'')!==_modelKey(p)) throw {code:'foto/ficha'};
@@ -5451,7 +5451,7 @@ function subirArchivosPieza(files){
   if (!firebase.auth().currentUser){ alert('Tu sesión expiró. Recarga la página y vuelve a entrar.'); return; }
   var lista = Array.prototype.slice.call(files);
   document.getElementById('fotos-input').value = '';
-  var soloAltaMedia = !!sesionRichard();
+  var soloAltaMedia = !!(sesionRichard() || sesionIrvin());
   if(soloAltaMedia && lista.some(function(f){
     if(/^video\/(mp4|quicktime|webm|x-m4v|3gpp)$/.test(f.type)) return f.size<=0;
     return !/^image\/(jpeg|jpg|png|webp|heic|heif|avif)$/i.test(f.type) || f.size<=0 || f.size>=25*1024*1024;
@@ -5515,7 +5515,7 @@ function subirArchivosPieza(files){
           // kb = lo que ocupa en la nube. Se guarda al subir para que el
           // contador de espacio sea instantáneo (sin preguntarle al servidor).
           var video = { t:'video', url:url, kb: Math.round(file.size / 1024) };
-          if(soloAltaMedia) return agregarMediaRichard(p,video,ts).then(function(){
+          if(soloAltaMedia) return agregarMediaSinEditar(p,video,ts).then(function(){
             hechos++; subirUno(idx + 1);
           });
           media.push(video);
@@ -5547,7 +5547,7 @@ function subirArchivosPieza(files){
                 var m = { t:'foto', web:webUrl, hd:hdUrl,
                           kb: Math.round((file.size + webBlob.size + miniBlob.size) / 1024) };
                 if(miniUrl) m.mini = miniUrl;
-                if(soloAltaMedia) return agregarMediaRichard(p,m,ts).then(function(){
+                if(soloAltaMedia) return agregarMediaSinEditar(p,m,ts).then(function(){
                   hechos++; subirUno(idx + 1);
                 });
                 media.push(m);
@@ -5609,7 +5609,7 @@ function subirArchivosPieza(files){
 
   if(soloAltaMedia){
     msgProgresoFotos('Verificando la ficha…');
-    agregarMediaRichard(p).then(function(){subirUno(0);}).catch(finFalla);
+    agregarMediaSinEditar(p).then(function(){subirUno(0);}).catch(finFalla);
   } else subirUno(0);
 }
 
