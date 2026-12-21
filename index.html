@@ -2298,7 +2298,7 @@ function aplicarModo() {
   document.body.classList.toggle('modo-ver', !esEditor());
   const badge = document.getElementById('modo-badge');
   if (badge) {
-    if(sesionRichard()){badge.textContent='Richard · Solo consulta';return;}
+    if(sesionRichard()){badge.textContent='Richard · Consulta y subir fotos';return;}
     if(sesionIrvin()){badge.textContent='Irvin · Solo consulta';return;}
     if (esEditor()) {
       badge.innerHTML = `<span style="color:var(--inv-fg-2e7d46,#2e7d46);font-weight:700;">✎ Editor</span> · <a href="#" onclick="salirModoEditor();return false;" style="color:var(--inv-fg-b03a2e,#b03a2e);text-decoration:underline;font-size:11px;">salir</a>`;
@@ -5180,6 +5180,8 @@ function renderModalFotos(){
   var body = document.getElementById('fotos-body');
   if (!body || !_piezaFotosId) return;
   var media = mediaDePieza(_piezaFotosId);
+  var soloAltaFoto = !!sesionRichard();
+  document.getElementById('fotos-input').accept = soloAltaFoto ? 'image/*' : 'image/*,video/*';
   var link = linkFichaPieza(_piezaFotosId);
   var key = _modelKeyDeId(_piezaFotosId);
   var nMod = key ? cuantasPiezasDelModelo(key) : 1;
@@ -5225,11 +5227,12 @@ function renderModalFotos(){
     '<div id="fotos-progreso"></div>' +
     avisoModelo +
     galeria +
-    '<button class="btn btn-block" style="background:var(--inv-bg-185fa5,#185FA5);color:var(--inv-fg-fff,#fff);border-color:var(--inv-line-185fa5,#185FA5);font-weight:800;" onclick="document.getElementById(\'fotos-input\').click()">📷 Tomar o elegir fotos / video</button>' +
+    '<button class="btn btn-block" style="background:var(--inv-bg-185fa5,#185FA5);color:var(--inv-fg-fff,#fff);border-color:var(--inv-line-185fa5,#185FA5);font-weight:800;" onclick="document.getElementById(\'fotos-input\').click()">📷 Tomar o elegir fotos' + (soloAltaFoto ? '' : ' / video') + '</button>' +
     '<button class="btn btn-block" style="margin-top:8px; background:var(--inv-bg-fff,#fff); color:var(--inv-fg-185fa5,#185FA5); border:2px solid var(--inv-line-185fa5,#185FA5); font-weight:800;" onclick="abrirFotosLeadway()">🌐 Traer fotos de mi página web</button>' +
     copiarBtn +
     '<div style="font-size:12px; color:var(--inv-fg-999,#999); text-align:center; margin-top:6px;">Se guardan en HD. En el teléfono puedes usar la cámara directo.</div>' +
     compartir;
+  if(soloAltaFoto) body.querySelectorAll('button[onclick*="borrarMediaPieza"],button[onclick*="abrirCopiarFotos"],button[onclick*="abrirFotosLeadway"]').forEach(function(b){b.remove();});
   if (window.InventarioVideoPreview) InventarioVideoPreview.mount(body, media, document.getElementById('fotos-desc').textContent);
 }
 
@@ -5421,6 +5424,26 @@ function subirConProgreso(ref, archivo, etiqueta){
   });
 }
 
+// El permiso de Ricardo permite añadir solo en el siguiente lugar libre.
+async function agregarFotoRichard(p, foto, archivo){
+  var db=firebase.database(), ficha=db.ref('fichas_publicas/'+p.id);
+  var datos=(await ficha.once('value')).val();
+  if(!datos || (datos.modelKey||'')!==_modelKey(p)) throw {code:'foto/ficha'};
+  var ref=(datos.modelKey ? db.ref('media_modelo/'+datos.modelKey) : ficha).child('media');
+  for(var intento=0;intento<3;intento++){
+    var previas=(await ref.once('value')).val()||[];
+    if(!Array.isArray(previas) || (!previas.length && datos.modelKey && datos.media?.length)) throw {code:'foto/ficha'};
+    if(!foto) return; // Comprobación previa al primer archivo.
+    var orden=previas.length;
+    try{
+      await ref.child(String(orden)).set(Object.assign({},foto,{pieza:p.id,archivo:archivo,orden:orden}));
+      return;
+    }catch(e){
+      if(intento===2 || !(await ref.child(String(orden)).once('value')).exists()) throw e;
+    }
+  }
+}
+
 function subirArchivosPieza(files){
   if (_subiendoFotos) { toast('Espera, ya hay una subida en curso', 'error'); return; }
   var p = DATA.piezas.find(function(x){ return x.id === _piezaFotosId; });
@@ -5428,6 +5451,10 @@ function subirArchivosPieza(files){
   if (!firebase.auth().currentUser){ alert('Tu sesión expiró. Recarga la página y vuelve a entrar.'); return; }
   var lista = Array.prototype.slice.call(files);
   document.getElementById('fotos-input').value = '';
+  var soloAltaFoto = !!sesionRichard();
+  if(soloAltaFoto && lista.some(function(f){return !/^image\/(jpeg|jpg|png|webp|heic|heif|avif)$/i.test(f.type) || f.size<=0 || f.size>=25*1024*1024;})){
+    alert('Tu cuenta puede agregar fotos de menos de 25 MB cada una. Selecciona solo imágenes, por ejemplo JPG o PNG.');return;
+  }
 
   // Tope de peso por video. En 4K el iPhone graba ~6 MB por segundo, así que
   // 500 MB dan ~1.5 min en 4K o varios minutos en 1080p. El tope de verdad
@@ -5451,7 +5478,7 @@ function subirArchivosPieza(files){
 
   function subirUno(idx){
     if (idx >= lista.length){
-      guardarMedia(p, media).then(function(){
+      (soloAltaFoto ? Promise.resolve() : guardarMedia(p, media)).then(function(){
         _subiendoFotos = false;
         msgProgresoFotos('');
         var key = _modelKey(p);
@@ -5475,7 +5502,7 @@ function subirArchivosPieza(files){
         _subiendoFotos = false; msgProgresoFotos(''); renderModalFotos(); return;
       }
     }
-    var ts = Date.now() + '_' + idx;
+    var ts = (soloAltaFoto?'ric_':'') + Date.now() + '_' + idx;
     var etiqueta = (esVideo ? 'video' : 'foto') + ' ' + (idx + 1) + ' de ' + lista.length;
     msgProgresoFotos('⏳ Preparando ' + etiqueta + '…');
 
@@ -5513,6 +5540,9 @@ function subirArchivosPieza(files){
                 var m = { t:'foto', web:webUrl, hd:hdUrl,
                           kb: Math.round((file.size + webBlob.size + miniBlob.size) / 1024) };
                 if(miniUrl) m.mini = miniUrl;
+                if(soloAltaFoto) return agregarFotoRichard(p,m,ts).then(function(){
+                  hechos++; subirUno(idx + 1);
+                });
                 media.push(m);
                 hechos++; subirUno(idx + 1);
               });
@@ -5557,7 +5587,8 @@ function subirArchivosPieza(files){
     } else {
       msgProgresoFotos('⚠️ No se pudo subir. Revisa tu conexión e intenta de nuevo.' + tec);
     }
-    if (hechos > 0) guardarMedia(p, media).catch(function(){});
+    if (soloAltaFoto && code==='foto/ficha') msgProgresoFotos('La ficha necesita sincronizarse. Pide a Raúl que revise la ficha pública y las fotos del modelo antes de reintentar.');
+    if (!soloAltaFoto && hechos > 0) guardarMedia(p, media).catch(function(){});
     renderTrasFalla();
   }
   function renderTrasFalla(){
@@ -5569,7 +5600,10 @@ function subirArchivosPieza(files){
     if (el) el.innerHTML = html;
   }
 
-  subirUno(0);
+  if(soloAltaFoto){
+    msgProgresoFotos('Verificando la ficha…');
+    agregarFotoRichard(p).then(function(){subirUno(0);}).catch(finFalla);
+  } else subirUno(0);
 }
 
 function borrarMediaPieza(i){
