@@ -100,3 +100,29 @@ test('publica la galería del modelo coincidente con leyenda y sin tokens',()=>{
   assert(!agrupar(s,{pza_5:pub},m,new Set()).some(g=>g.imagen));
   assert(!agrupar(s,{pza_5:{...pub,media:actual.media}},m).some(g=>g.deModelo));
 });
+
+test('separa referencias públicas sin duplicar ejemplares y conserva navegación anterior',()=>{
+  const arbol=(n,motor='')=>({...ficha('arboles','Árbol de Levas: '+n),motor});
+  const piezas={a:arbol('051'),b:arbol('051'),c:arbol('051','ISX870'),d:arbol('432','ISX870'),
+    e:ficha('ciguenales','Cigüeñal: 3301'), f:ficha('cabinas','Cabina: 4343'),
+    g:ficha('cabinas','Cabina'),h:ficha('cabinas','Cabina'),i:ficha('fundas','Funda: X')};
+  const corte={...stock,piezas,total:9,detalles:{revision:36,porPieza:{
+    g:{marca:'International',modelo:'8600'},h:{marca:'International',modelo:'9200'}
+  }}};
+  const {grupos,archivos,cobertura,urls}=generar(corte,{});
+  assert.deepEqual(cobertura,{total:9,representadas:7,excluidas:1,sinReferencia:1});
+  assert.equal(grupos.length,6);
+  assert.equal(grupos.find(g=>g.titulo==='Árbol de Levas Terminación 051').unidades,2);
+  assert.ok(grupos.some(g=>g.titulo==='Cigüeñal 3301'));
+  assert.ok(![...archivos.values()].join('').includes('4343'));
+  const enlaces=[...archivos].filter(([,html])=>html.includes('data-referencias'));
+  assert.equal(enlaces.length,2);
+  for(const [ruta,html] of enlaces){
+    assert.match(html,/name="robots" content="noindex"/);
+    assert.ok(!urls.some(u=>u.endsWith(ruta.replace('index.html',''))));
+    const opciones=grupos.filter(g=>html.includes('href="'+g.ruta+'"'));
+    assert.equal(opciones.length,2);
+    assert.deepEqual(opciones.map(g=>g.titulo.split(' ').pop()).sort(),
+      ruta.includes('cabinas')?['8600','9200']:['051','432']);
+  }
+});

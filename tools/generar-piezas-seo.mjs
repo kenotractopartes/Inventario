@@ -85,7 +85,25 @@ function foto(ficha, pieza) {
   return '';
 }
 
-export function agrupar(stock, fichas, modelos={}, validas=null) {
+function rutaFicha(familia,titulo) {
+  const clave = JSON.stringify([familia.id, norm(titulo)]);
+  const hash = createHash('sha256').update(clave).digest('hex').slice(0,12);
+  return base+slug(familia.id)+'/'+slug(titulo)+'-'+hash+'/';
+}
+
+// Solo campos de la proyección pública con significado técnico conocido.
+// El título numérico de una cabina puede ser una clave interna.
+function identificar(pieza,entrada,datos) {
+  const codigo=texto(pieza.titulo.split(':').slice(1).join(':'));
+  if (/^\d{3,5}$/.test(codigo)) {
+    if (pieza.familia==='arboles') datos.terminacion ||= codigo;
+    if (pieza.familia==='ciguenales') datos.modelo ||= codigo;
+  }
+  const modelo=texto(entrada?.modelo);
+  if (pieza.familia==='cabinas' && datos.marca && /^\d{4}$/.test(modelo)) datos.modelo=modelo;
+}
+
+export function agrupar(stock, fichas, modelos={}, validas=null, anteriores=new Map()) {
   if (!Stock.valido(stock) || (stock.detalles && stock.detalles.revision !== stock.revision) ||
       (stock.total > 0 && (!stock.detalles?.porPieza || !fichas || typeof fichas !== 'object' || Array.isArray(fichas)))) {
     throw Error('El patio no tiene una revisión pública completa.');
@@ -97,12 +115,18 @@ export function agrupar(stock, fichas, modelos={}, validas=null) {
     // La tienda excluye Fundas; los demás grupos respetan la proyección del patio.
     if (familia.id === 'fundas') continue;
     const datos = detalle(pieza, stock.detalles.porPieza[id]);
+    const anterior = nombre(familia, pieza, datos);
+    identificar(pieza,stock.detalles.porPieza[id],datos);
     const titulo = nombre(familia, pieza, datos);
     // Las unidades sin identificación quedan cubiertas por su familia.
     if (norm(titulo) === norm(familia.sing)) continue;
-    const clave = JSON.stringify([familia.id, norm(titulo)]);
-    const hash = createHash('sha256').update(clave).digest('hex').slice(0,12);
-    const ruta = base+slug(familia.id)+'/'+slug(titulo)+'-'+hash+'/';
+    const ruta = rutaFicha(familia,titulo);
+    const clave = ruta;
+    if (anterior!==titulo && norm(anterior)!==norm(familia.sing)) {
+      const vieja=rutaFicha(familia,anterior);
+      if (!anteriores.has(vieja)) anteriores.set(vieja,{anterior,opciones:new Map()});
+      anteriores.get(vieja).opciones.set(ruta,titulo);
+    }
     const ficha=fichas[id];
     // No inferir modelos por nombre. Se exige la misma clave en las dos proyecciones públicas.
     const key=pieza.modelKey;
@@ -235,7 +259,11 @@ ${relacionados.length?'<section class="more"><h2>Más en '+esc(familia.nombre)+'
 }
 
 export function generar(stock, fichas, modelos={}, validas=null) {
-  const grupos=agrupar(stock,fichas,modelos,validas);
+  const anteriores=new Map();
+  const grupos=agrupar(stock,fichas,modelos,validas,anteriores);
+  const representadas=grupos.reduce((n,g)=>n+g.unidades,0);
+  const excluidas=Object.values(stock.piezas||{}).filter(p=>p.familia==='fundas').length;
+  const cobertura={total:stock.total,representadas,excluidas,sinReferencia:stock.total-representadas-excluidas};
   const archivos = new Map();
   const urls=[sitio+base];
   const porFamilia=Stock.familias.map(f=>({f,grupos:grupos.filter(g=>g.familia===f)})).filter(r=>r.grupos.length);
@@ -296,7 +324,14 @@ ${lista(porFamilia.map(({f})=>[f.nombre,base+slug(f.id)+'/']))}
   archivos.set('sitemap-piezas.xml','<?xml version="1.0" encoding="UTF-8"?>\n'
     +'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'
     +urls.map(url=>'  <url><loc>'+esc(url)+'</loc>'+(fotos.has(url)?fotos.get(url).map(f=>'<image:image><image:loc>'+esc(f)+'</image:loc></image:image>').join(''):'')+'</url>').join('\n')+'\n</urlset>\n');
-  return {archivos,grupos,porFamilia,urls};
+  // Los enlaces compartidos antes del desglose siguen siendo útiles.
+  for (const [ruta,{anterior,opciones}] of anteriores) {
+    if (archivos.has(ruta.slice(1)+'index.html')) continue;
+    add(ruta,layout({titulo:anterior+' | '+negocio,descripcion:'Consulta las referencias disponibles.',ruta,
+      cuerpo:'<h1>'+esc(anterior)+'</h1><p data-referencias>Elige la referencia que buscas.</p>'+
+        lista([...opciones].map(([url,t])=>[t,url]))}).replace('<head>','<head><meta name="robots" content="noindex">'));
+  }
+  return {archivos,grupos,porFamilia,urls,cobertura};
 }
 
 async function leer(ruta) {
@@ -324,7 +359,7 @@ async function aplicar(raiz, archivos) {
       else if (e.isFile() && e.name==='index.html' && !archivos.has(sub)) {
         const rutaAnterior='/'+sub.slice(0,-10);
         const previo=await readFile(join(raiz,sub),'utf8');
-        if(previo.includes('name="robots" content="noindex"'))continue;
+        if(previo.includes('name="robots" content="noindex"') && !previo.includes('data-referencias'))continue;
         const nombreAnterior=previo.match(/<h1>([^<]{1,200})<\/h1>/)?.[1]||'Pieza';
         const aviso=layout({titulo:'Consulta alternativas | '+negocio,descripcion:'Consulta otras piezas disponibles.',ruta:rutaAnterior,
           cuerpo:'<h1>'+esc(nombreAnterior)+'</h1><p>Esta ficha ya no aparece en el inventario vigente.</p><a href="/piezas/">Ver otras piezas disponibles →</a>'}).replace('<head>','<head><meta name="robots" content="noindex">');
@@ -354,7 +389,9 @@ async function main(){
       else if(![403,404,410].includes(r.status))throw Error('No se pudo verificar el servicio de fotos');
     }
   }));
-  const {archivos,grupos,porFamilia}=generar(stock,fichas,modelos,validas);
+  const {archivos,grupos,porFamilia,cobertura}=generar(stock,fichas,modelos,validas);
+  console.log({cobertura});
+  if(cobertura.sinReferencia) console.warn('::warning::Unidades sin ficha por falta de referencia: '+cobertura.sinReferencia);
   console.log({individuales:grupos.filter(g=>g.imagen&&!g.deModelo).length,compartidas:grupos.filter(g=>g.deModelo).length,imagenesVerificadas:validas.size});
   if(!grupos.length)archivos.set('piezas/buscar.js','const data=[];\n'+buscador.trimEnd()+'\n');
   await aplicar(raiz,archivos);
