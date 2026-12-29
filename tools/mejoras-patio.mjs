@@ -18,11 +18,17 @@ export function consejo(id) {
     inyectores:'Confirma la referencia del inyector y el modelo de motor.'
   })[id] || 'Compara la referencia y confirma con ventas qué incluye la pieza.';
 }
+export function limpiarTitulo(titulo) {
+  // Un modelo también puede venir como motor, escrito sin espacios.
+  return titulo.replace(/([A-Z0-9])(con|sin)(EGR|VGT)\b/g,'$1 $2 $3')
+    .replace(/\b([A-Z0-9]+ (?:con|sin) (?:EGR|VGT)(?: CM\d+)?)( con Valvula)? \1\b/g,'$1$2')
+    .replace(/^Mancuerna Media Mancuerna /,'Media Mancuerna ');
+}
 export function comercial(g) {
   const datos = new Map(g.specs);
-  const titulo = g.titulo.replace(/(Diferencial .*? )([0-9]+\/[0-9]+)/,'$1paso $2');
+  const titulo = limpiarTitulo(g.titulo).replace(/(Diferencial .*? )([0-9]+\/[0-9]+)/,'$1paso $2');
   const extra = ['modelo','suspension','condicion'].map(k=>datos.get(k))
-    .filter(v=>v && !v.includes(' · ') && !g.titulo.toLowerCase().includes(v.toLowerCase()) && v.length<=32);
+    .filter(v=>v && !v.includes(' · ') && !titulo.toLowerCase().includes(limpiarTitulo(v).toLowerCase()) && v.length<=32);
   if(g.familia.id==='diferenciales' && extra[0]===datos.get('modelo')) extra.shift();
   return [titulo,...new Set(extra)].join(' · ');
 }

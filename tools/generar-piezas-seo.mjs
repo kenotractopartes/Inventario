@@ -1,4 +1,4 @@
-import {firma, consejo, comercial} from './mejoras-patio.mjs';
+import {firma, consejo, comercial, limpiarTitulo} from './mejoras-patio.mjs';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -251,7 +251,8 @@ ${medir ? '<script defer src="/web/estado-patio.js"></script><script defer src="
 }
 
 function ficha(g, relacionados) {
-  const {familia,titulo,ruta,specs,imagen,unidad}=g;
+  const {familia,ruta,specs,imagen,unidad}=g;
+  const titulo=limpiarTitulo(g.titulo);
   const famRuta=base+slug(familia.id)+'/';
   const catalogo=sitio+'/catalogo.html?pieza='+encodeURIComponent(unidad)+'#'+encodeURIComponent(familia.id);
   const visual=imagen||referencias[familia.nombre];

@@ -50,3 +50,7 @@ test('solo el anuncio de su propia ficha se agrega al texto y al evento',()=>{
  assert.equal(win.dataLayer.at(-1)[2].referencia_anuncio,code==='isx'?'G-isx-123':undefined);
  }
 });
+import {comercial} from '../tools/mejoras-patio.mjs';
+test('las referencias repetidas se leen una sola vez',()=>{
+ assert.equal(comercial({familia:{id:'turbos'},titulo:'Turbo ISX con VGT CM870 ISXconVGT CM870',specs:[['modelo','ISXconVGT CM870']]}),'Turbo ISX con VGT CM870');
+});

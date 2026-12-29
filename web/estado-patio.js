@@ -25,7 +25,7 @@
       aviso.textContent+=' Precio web del ejemplar enlazado: '+f.precioWeb.toLocaleString('es-MX',{style:'currency',currency:'MXN'})+' MXN.';
     }
   }
-  let ocupada=false;
+  let ocupada=false,anterior;
   async function revisar(){
     if(ocupada)return;
     ocupada=true;
@@ -35,11 +35,13 @@
     enlace.textContent='Ver la categoría en vivo →';
     aviso.textContent='Confirma existencias con ventas.';
     try{
-      const stock=await leer('catalogo_disponible');
+      const vigente=anterior && anterior.revision===await leer('inventario_patio/_ts');
+      const stock=vigente?anterior:await leer('catalogo_disponible');
       if(stock?.version!==2||!Number.isSafeInteger(stock.revision)||stock.revision<=0||
-         stock.revision!==await leer('inventario_patio/_ts')||
+         (!vigente&&stock.revision!==await leer('inventario_patio/_ts'))||
          Object.keys(stock.piezas||{}).length!==stock.total||
          (stock.total&&stock.detalles?.revision!==stock.revision))return;
+      anterior=stock;
       const lista=JSON.parse(ficha.dataset.patio);
       const validos=await Promise.all(lista.map(par=>coincide(stock,par)));
       const ids=lista.filter((_,i)=>validos[i]).map(x=>x[0]);
