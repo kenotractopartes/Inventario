@@ -27,7 +27,7 @@
     // El archivo de folios compartido con Leadway tiene una firma fija.
     // Conserva el título limpio en Analytics y guarda la referencia junto a la pieza en el folio.
     a.dataset.tituloOriginal=a.dataset.cotizacionNombre;
-    a.dataset.cotizacionNombre='['+referencia+'] '+a.dataset.tituloOriginal;
+    a.dataset.cotizacionNombre='['+referencia.replace(/(\d{6})(?=\d)/g,'$1.')+'] '+a.dataset.tituloOriginal;
   }
   function registrar(e) {
     if (!e.isTrusted || e.button !== (e.type === 'click' ? 0 : 1)) return;
