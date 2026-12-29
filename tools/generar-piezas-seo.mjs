@@ -1,3 +1,4 @@
+import {firma, consejo, comercial} from './mejoras-patio.mjs';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -67,7 +68,7 @@ function nombre(familia, pieza, d) {
   return partes.join(' ');
 }
 function foto(ficha, pieza) {
-  if (!ficha || ficha.web !== true || ficha.familia !== pieza.familia || ficha.titulo !== pieza.titulo) return '';
+  if (!ficha || ficha.desarmado || ficha.vendida || ficha.apartada || ficha.web !== true || ficha.familia !== pieza.familia || ficha.titulo !== pieza.titulo) return '';
   for (const m of Array.isArray(ficha.media) ? ficha.media : []) {
     if (!m || m.t === 'video') continue;
     for (const url of [m.web,m.hd,m.mini]) {
@@ -103,7 +104,7 @@ function identificar(pieza,entrada,datos) {
   if (pieza.familia==='cabinas' && datos.marca && /^\d{4}$/.test(modelo)) datos.modelo=modelo;
 }
 
-export function agrupar(stock, fichas, modelos={}, validas=null, anteriores=new Map()) {
+export function agrupar(stock, fichas, modelos={}, validas=null, anteriores=new Map(), candidatas=null) {
   if (!Stock.valido(stock) || (stock.detalles && stock.detalles.revision !== stock.revision) ||
       (stock.total > 0 && (!stock.detalles?.porPieza || !fichas || typeof fichas !== 'object' || Array.isArray(fichas)))) {
     throw Error('El patio no tiene una revisión pública completa.');
@@ -133,23 +134,29 @@ export function agrupar(stock, fichas, modelos={}, validas=null, anteriores=new 
     const comun=typeof key==='string' && key.startsWith(pieza.familia+'::') && key===ficha?.modelKey
       && Object.hasOwn(modelos,key) ? modelos[key]?.media : null;
     const lista=media=>[...new Set((Array.isArray(media)?media:[])
-      .map(m=>foto({...ficha,media:[m]},pieza)).filter(url=>url && (!validas || validas.has(url))))].slice(0,4);
+      .map(m=>foto({...ficha,media:[m]},pieza)).filter(url=>url && (!validas || validas.has(url))))].slice(0,8);
     const propias=lista(ficha?.media);
     const deModelo=!propias.length;
     const imagenes=deModelo?lista(comun):propias;
+    if(candidatas) for(const url of [...propias,...lista(comun)]) candidatas.add(url);
     const imagen=imagenes[0];
     const grupo = grupos.get(clave) || {familia,titulo,ruta,unidad:id,imagen:'',especificaciones:new Map(),unidades:0};
     grupo.unidades++;
+    if(ficha?.web===true && !ficha.vendida && !ficha.apartada && !ficha.desarmado &&
+      ficha.titulo===pieza.titulo && ficha.familia===pieza.familia && Number.isFinite(ficha.precioWeb) && ficha.precioWeb>0)
+      (grupo.cotizables ||= []).push(id);
+    (grupo.verificar ||= []).push([id,firma(pieza,stock.detalles.porPieza[id])]);
     for (const [campo, valor] of Object.entries(datos)) {
       if (!valor) continue;
       if (!grupo.especificaciones.has(campo)) grupo.especificaciones.set(campo,new Map());
       grupo.especificaciones.get(campo).set(norm(valor),valor);
     }
-    if (imagen && (!grupo.imagen || (grupo.deModelo && !deModelo))) {
+    if (imagen && (!grupo.imagen || (grupo.deModelo && !deModelo) || (grupo.deModelo===deModelo && imagenes.length>grupo.fotos.length))) {
       grupo.deModelo=deModelo;
       grupo.imagen=imagen; grupo.fotos=imagenes;
       grupo.unidad=id;
     }
+    if(!grupo.imagen && grupo.cotizables?.length) grupo.unidad=grupo.cotizables[0];
     grupos.set(clave,grupo);
   }
   return [...grupos.values()].map(({especificaciones,...grupo})=>({...grupo,
@@ -191,7 +198,20 @@ const referencias = {
 const variante=t=>t.replace(/([a-z])([0-9])/gi,'$1 $2');
 const rotulo=g=>[g.titulo,new Map(g.specs).get('condicion')].filter(Boolean).join(' · ');
 const buscadorBase="const el=s=>document.querySelector(s),input=el('input'),out=el('#results'),dialog=el('dialog'),btn=el('figure button');\nfunction norm(s){return s.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'')}\ninput.oninput=()=>{const tokens=input.value.trim().split(/\\s+/).map(norm).filter(Boolean);out.hidden=!tokens.length;out.replaceChildren();if(out.hidden)return;for(const [title,file,detail] of data){const text=norm(title+detail);if(tokens.every(x=>text.includes(x))){const link=document.createElement('a');link.textContent=title;link.href=file;out.append(link)}}if(!out.childElementCount)out.textContent='Prueba con otra marca o modelo.'};\nel('form').onsubmit=e=>{e.preventDefault();if(!out.hidden)out.querySelector('a')?.click()};document.onclick=e=>{if(!e.target.closest('form'))out.hidden=true};document.onkeydown=e=>{if(e.key==='Escape')out.hidden=true};\nif(btn){btn.onclick=()=>{el('dialog img').alt=el('figure img').alt;el('dialog img').src=el('figure img').src;el('dialog figcaption').textContent=el('figure figcaption').textContent;dialog.showModal()};el('dialog button').onclick=()=>dialog.close()}\n\n";
-const buscador=buscadorBase.trimEnd()+'\n'+`;if(typeof document!=='undefined'&&document.createElement){
+const buscador=buscadorBase.trimEnd()+`
+;{
+ const filtro=document.querySelector('[data-filtro]');
+ if(filtro) filtro.oninput=()=>{
+  const q=filtro.value.trim().split(/ +/).map(norm);
+  let n=0;
+  for(const li of document.querySelectorAll('.opciones li')){
+    li.hidden=!q.every(t=>norm(li.querySelector('strong').textContent).includes(t));
+    if(!li.hidden)n++;
+  }
+  document.querySelector('output').textContent=n?n+' opciones':'Sin resultados. Prueba otra referencia.';
+ };
+}
+`+'\n'+`;if(typeof document!=='undefined'&&document.createElement){
  const js=document.createElement('script')
  js.src='https://fotonas.tractopartes.com/web/solicitar-movil.js'
  document.head.appendChild(js)
@@ -216,7 +236,7 @@ ${imagen ? '<meta property="og:image" content="'+esc(imagen)+'">' : ''}
 <link rel="stylesheet" href="/web/catalogo-nacional.css">
 <script defer src="/piezas/buscar.js"></script>
 ${datos ? jsonLd(datos) : ''}
-${medir ? '<script defer src="/web/cotizaciones-fichas.js"></script>' : ''}
+${medir ? '<script defer src="/web/estado-patio.js"></script><script defer src="/web/cotizaciones-fichas.js"></script>' : ''}
 </head>
 <body>
 <aside><div class="wrap bar"><span>Monterrey, Nuevo León</span><a href="/piezas/envios/">Envíos a todo México →</a></div></aside>
@@ -235,13 +255,13 @@ function ficha(g, relacionados) {
   const famRuta=base+slug(familia.id)+'/';
   const catalogo=sitio+'/catalogo.html?pieza='+encodeURIComponent(unidad)+'#'+encodeURIComponent(familia.id);
   const visual=imagen||referencias[familia.nombre];
-  const descripcion=`${rotulo(g)}. Envíos desde Monterrey a todo México. Cotiza con ${negocio}.`;
+  const descripcion=`${comercial(g)}. ${consejo(familia.id)} Cotiza por WhatsApp. Envíos desde Monterrey a todo México.`;
   const mensaje=`Hola, quiero cotizar ${titulo}.${imagen && !g.deModelo?'':' ¿Me pueden mandar fotos?'}\n${sitio+ruta}\n\nOrigen: página web de Tractopartes Magaña`;
   const jerarquia=[['Catálogo',sitio+base],[familia.nombre,sitio+famRuta],[titulo,sitio+ruta]];
-  return layout({titulo:rotulo(g)+' · Envíos a todo México | '+negocio, descripcion, ruta, imagen, medir:true,
+  return layout({titulo:comercial(g)+' | Monterrey · Magaña', descripcion, ruta, imagen, medir:true,
     datos:{'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:jerarquia.map(([name,item],i)=>
       ({'@type':'ListItem',position:i+1,name,item}))},
-    cuerpo:enlacesJerarquia(jerarquia.slice(0,-1))+`<article class="ficha">
+    cuerpo:enlacesJerarquia(jerarquia.slice(0,-1))+`<article class="ficha" data-patio="${esc(JSON.stringify(g.verificar))}" data-ejemplar="${esc(unidad)}" data-precios="${esc(JSON.stringify(g.cotizables||[]))}">
 <figure>${visual?'<button aria-label="Ampliar imagen"><img src="'+esc(visual)+'" alt="'+esc(imagen?titulo:'Referencia de '+familia.nombre)+'" fetchpriority="high"></button>':''}
 <figcaption>${imagen?(g.deModelo?'Foto de referencia del modelo':g.unidades>1?'Foto de un ejemplar':'Foto de inventario'):visual?'Referencia de la familia · Pide una foto de la pieza a ventas':'Solicita fotos de la pieza al cotizar'}</figcaption>
 ${(g.fotos||[]).slice(1).map((f,i)=>'<a href="'+esc(f)+'" target="_blank" rel="noopener"><img style="width:72px;height:72px;object-fit:contain" loading="lazy" src="'+esc(f)+'" alt="'+esc(titulo)+' · Vista '+(i+2)+'"></a>').join('')}</figure>
@@ -250,9 +270,10 @@ ${g.unidades>1?'<p>Especificaciones registradas para este modelo.</p>':''}
 ${specs.length?'<dl>'+specs.map(([k,v])=>'<div><dt>'+esc(campos[k])+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>':''}
 ${variante(titulo)!==titulo?'<p>Otra forma de buscar esta pieza · '+esc(variante(titulo))+'</p>':''}
 <p><a href="/piezas/envios/">Envíos desde Monterrey a todo México →</a></p>
-<div class="acciones">
+<p>${esc(consejo(familia.id))}</p>
+<div class="acciones"><strong role="status" data-estado>Confirma existencias con ventas.</strong>
 <a class="quote cotizar" href="${esc(wa(mensaje))}" rel="nofollow" data-cotizacion-nombre="${esc(titulo)}">Cotizar por WhatsApp</a>
-<p class="hint">Confirma precio y disponibilidad con ventas.</p>
+<p class="hint">Consulta precio y envío a tu código postal.</p>
 <a class="live" href="${esc(catalogo)}">Ver pieza en el catálogo en vivo →</a>
 </div></div></article>
 ${relacionados.length?'<section class="more"><h2>Más en '+esc(familia.nombre)+'</h2><ul class="lista grid">'+relacionados.map(g=>'<li><a href="'+esc(g.ruta)+'">'+esc(g.titulo)+'</a></li>').join('')+'</ul></section>':''}`});
@@ -312,7 +333,10 @@ ${lista(porFamilia.map(({f})=>[f.nombre,base+slug(f.id)+'/']))}
       descripcion:`${f.nombre} para tráiler y tractocamión en Monterrey. Compara modelos y especificaciones y cotiza con ${negocio} por WhatsApp.`, ruta,
       cuerpo:enlacesJerarquia([['Catálogo',base]])+'<h1>'+esc(f.nombre)+' en Monterrey</h1>'+
         '<p><a href="'+sitio+'/catalogo.html#'+encodeURIComponent(f.id)+'">Consultar existencias en vivo</a></p>'+
-        lista(items.map(g=>[g.titulo,g.ruta]))}));
+        '<p>'+esc(consejo(f.id))+'</p><label>Filtrar '+esc(f.nombre.toLowerCase())+' <input type="search" data-filtro placeholder="Modelo o referencia"></label> <output aria-live="polite">'+items.length+' opciones</output>'+
+        '<ul class="lista grid opciones">'+items.map(g=>'<li><a href="'+esc(g.ruta)+'">'+
+        (g.imagen?'<img width="96" height="84" loading="lazy" alt="" src="'+esc(g.imagen)+'">':'')+
+        '<strong>'+esc(comercial(g))+'</strong><small>'+(g.deModelo?'Referencia del modelo':g.imagen?'Foto de ejemplar':'Pide fotos al cotizar')+'</small></a></li>').join('')+'</ul>'}));
     for(const [i,g] of items.entries()) {
       urls.push(sitio+g.ruta);
       const relacionados=items.slice(Math.max(0,i-3),i+4).filter(otro=>otro!==g);
@@ -379,7 +403,9 @@ async function main(){
   const raiz = fileURLToPath(new URL('..',import.meta.url));
   const {stock,fichas,modelos}=await corte();
   // Solo se solicita la URL pública normalizada de las fotos ya seleccionadas.
-  const pendientes=[...new Set(agrupar(stock,fichas,modelos).flatMap(g=>g.fotos||[]))];
+  const candidatas=new Set();
+  agrupar(stock,fichas,modelos,null,new Map(),candidatas);
+  const pendientes=[...candidatas];
   const validas=new Set();
   await Promise.all(Array.from({length:8},async()=>{
     while(pendientes.length){
@@ -394,6 +420,7 @@ async function main(){
   if(cobertura.sinReferencia) console.warn('::warning::Unidades sin ficha por falta de referencia: '+cobertura.sinReferencia);
   console.log({individuales:grupos.filter(g=>g.imagen&&!g.deModelo).length,compartidas:grupos.filter(g=>g.deModelo).length,imagenesVerificadas:validas.size});
   if(!grupos.length)archivos.set('piezas/buscar.js','const data=[];\n'+buscador.trimEnd()+'\n');
+  if(await leer('inventario_patio/_ts')!==stock.revision) throw Error('Cambió la revisión durante la verificación de imágenes');
   await aplicar(raiz,archivos);
   console.log(JSON.stringify({unidades:stock.total,unidadesIdentificadas:grupos.reduce((n,g)=>n+g.unidades,0),revision:stock.revision,modelos:grupos.length,familias:porFamilia.length,
     ejemplos:grupos.filter(g=>/rockwell|cofre freightliner|cummins l10/i.test(g.titulo)).slice(0,8).map(g=>({titulo:g.titulo,ruta:g.ruta}))}));

@@ -50,7 +50,10 @@ function gestor(pedir,abrir,{espera=950,reloj=Date.now,uuid=()=>crypto.randomUUI
    const ruta=location.pathname
    const nombre=a.dataset.cotizacionNombre
    if(location.origin===patio){
-     if(ruta.startsWith('/piezas/')&&nombre)return ['CAT',nombre,ruta]
+     if(ruta.startsWith('/piezas/')&&nombre){
+       const ads=a.dataset.origenAds
+       return ['CAT',nombre,/^G-(isx|9400|dd15|cascadia|eaton)(-[1-9]\d{0,17})?$/.test(ads)?ads+':'+ruta.split('/').filter(Boolean).pop():ruta]
+     }
      if(ruta==='/catalogo.html'&&nombre&&a.dataset.cotizacionClave)return ['INV',nombre,a.dataset.cotizacionClave.replace('|',':')]
      if(/^\/wa\/(index\.html)?$/.test(ruta)&&/^liga[12]$/.test(a.id)){
        const q=new URLSearchParams(location.search)

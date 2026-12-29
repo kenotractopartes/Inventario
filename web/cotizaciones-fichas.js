@@ -12,12 +12,26 @@
   tag('config', medicion, {allow_google_signals:false, allow_ad_personalization_signals:false});
   document.head.appendChild(script);
 
+  const q=new URLSearchParams(location.search);
+  const codigo=q.get('utm_content'), anuncio=q.get('anuncio');
+  const grupos={isx:'6e446a866a4c','9400':'e6236ae3130b',dd15:'cc519e1c8ba6',cascadia:'1eb64bd1cc9a',eaton:'5c82d44cecbe'};
+  const pago=q.get('utm_source')==='google' && q.get('utm_medium')==='cpc' &&
+    q.get('utm_campaign')==='tma_busqueda_prueba' && Object.hasOwn(grupos,codigo) &&
+    location.pathname.endsWith('-'+grupos[codigo]+'/');
+  const referencia=pago?'G-'+codigo+(/^[1-9]\d{0,17}$/.test(anuncio)?'-'+anuncio:''):'';
+  if(referencia) for(const a of document.querySelectorAll('a[data-cotizacion-nombre]')){
+    const url=new URL(a.href);
+    if(url.origin!=='https://wa.me'||url.pathname!=='/528121529279')continue;
+    url.searchParams.set('text',(url.searchParams.get('text')||'').replace('\n\nOrigen:', '\nRef. '+referencia+'\n\nOrigen:'));
+    a.href=url.href;
+    a.dataset.origenAds=referencia;
+  }
   function registrar(e) {
     if (!e.isTrusted || e.button !== (e.type === 'click' ? 0 : 1)) return;
     const enlace = e.target.closest?.('a[data-cotizacion-nombre]');
     if (!enlace || enlace.hostname !== 'wa.me') return;
     tag('event', 'cotizar_pieza', {
-      send_to:medicion, page_title:enlace.dataset.cotizacionNombre.slice(0, 250),
+      send_to:medicion, ...(referencia?{referencia_anuncio:referencia}:{}), page_title:enlace.dataset.cotizacionNombre.slice(0, 250),
       page_location:location.origin + location.pathname, transport_type:'beacon',
     });
   }
