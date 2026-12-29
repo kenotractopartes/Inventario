@@ -907,6 +907,7 @@ html[data-inv-tema] #view-buscar h2,html[data-inv-tema] #view-camiones h3,html[d
          Va pegado a Envíos porque son de la misma familia: dinero que se va
          en cosas chicas que nadie estaba midiendo. Solo Raúl la maneja. -->
     <button data-inv-barra="salidas" class="btn-hdr solo-editor" onclick="alTeclear('abrirSalidas')" title="Control de lo que sale del taller: quién lo pidió y cada cuándo">🧰 Salidas</button>
+    <button type="button" data-inv-barra="maura" class="btn-hdr" onclick="window.open('para-maura.html','_blank','noopener')">Para Maura</button>
     <button data-inv-barra="sat" class="btn-hdr sat-btn" onclick="alTeclear('abrirSat')" title="Buscar la clave del SAT de una pieza">🔎 Buscador SAT</button>
     <button data-inv-barra="burrito" class="btn-hdr burro-btn" onclick="alTeclear('abrirBurrito')" title="El menú de los mariscos… y algo más">🫏 El Burrito Feliz</button>
     <!-- ENGRANE DERECHO — SOLO EN EL CELULAR. Fotos, Registrar Camión y
@@ -920,6 +921,7 @@ html[data-inv-tema] #view-buscar h2,html[data-inv-tema] #view-camiones h3,html[d
   <div class="eng-panel izq" id="eng-panel-izq">
     <button type="button" data-inv-ordenar-barra hidden>⇅ Ordenar accesos</button>
     <button data-inv-menu="envios" onclick="engCerrar(); alTeclear('abrirEnvios')">📦 Envíos</button>
+    <button type="button" data-inv-menu="maura" onclick="window.open('para-maura.html','_blank','noopener')">Para Maura</button>
     <button data-inv-menu="sat" onclick="engCerrar(); alTeclear('abrirSat')">🔎 Buscador SAT</button>
     <button data-inv-menu="burrito" onclick="engCerrar(); alTeclear('abrirBurrito')">🫏 El Burrito Feliz</button>
     <button data-inv-menu="colores" onclick="engCerrar(); document.getElementById('btn-inv-tema').click()">✏️ Colores y accesos</button>
