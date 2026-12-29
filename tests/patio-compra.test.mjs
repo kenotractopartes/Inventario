@@ -46,6 +46,8 @@ test('solo el anuncio de su propia ficha se agrega al texto y al evento',()=>{
  const win={tmaFolios:true},events={};
  vm.runInNewContext(leer('cotizaciones-fichas'),{URLSearchParams,URL,window:win,document:{createElement:()=>({}),head:{appendChild(){}},querySelectorAll:()=>[a],addEventListener:(k,v)=>events[k]=v},location:{pathname:'/piezas/compresores/compresor-isx-6e446a866a4c/',search:'?utm_source=google&utm_medium=cpc&utm_campaign=tma_busqueda_prueba&utm_content='+code+'&anuncio=123'}});
  events.click({isTrusted:true,type:'click',button:0,target:{closest:()=>a}});
+ assert.equal(win.dataLayer.at(-1)[2].page_title,'ISX');
+ assert.equal(a.dataset.cotizacionNombre,code==='isx'?'[G-isx-123] ISX':'ISX');
  assert.equal(a.href.includes('G-isx-123'),code==='isx');
  assert.equal(win.dataLayer.at(-1)[2].referencia_anuncio,code==='isx'?'G-isx-123':undefined);
  }

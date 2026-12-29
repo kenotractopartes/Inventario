@@ -24,14 +24,17 @@
     if(url.origin!=='https://wa.me'||url.pathname!=='/528121529279')continue;
     url.searchParams.set('text',(url.searchParams.get('text')||'').replace('\n\nOrigen:', '\nRef. '+referencia+'\n\nOrigen:'));
     a.href=url.href;
-    a.dataset.origenAds=referencia;
+    // El archivo de folios compartido con Leadway tiene una firma fija.
+    // Conserva el título limpio en Analytics y guarda la referencia junto a la pieza en el folio.
+    a.dataset.tituloOriginal=a.dataset.cotizacionNombre;
+    a.dataset.cotizacionNombre='['+referencia+'] '+a.dataset.tituloOriginal;
   }
   function registrar(e) {
     if (!e.isTrusted || e.button !== (e.type === 'click' ? 0 : 1)) return;
     const enlace = e.target.closest?.('a[data-cotizacion-nombre]');
     if (!enlace || enlace.hostname !== 'wa.me') return;
     tag('event', 'cotizar_pieza', {
-      send_to:medicion, ...(referencia?{referencia_anuncio:referencia}:{}), page_title:enlace.dataset.cotizacionNombre.slice(0, 250),
+      send_to:medicion, ...(referencia?{referencia_anuncio:referencia}:{}), page_title:(enlace.dataset.tituloOriginal||enlace.dataset.cotizacionNombre).slice(0, 250),
       page_location:location.origin + location.pathname, transport_type:'beacon',
     });
   }
