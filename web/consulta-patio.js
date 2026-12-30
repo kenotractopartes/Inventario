@@ -17,7 +17,7 @@
       const opcion=opciones[ruta];
       const modelo=opcion?.[0]===titulo;
       const destino='https://fotonas.tractopartes.com/piezas/'+(modelo?opcion[1]:'');
-      const texto='Compra en línea no disponible. Consulta existencias en patio.';
+      const texto='Consulta precio y disponibilidad por WhatsApp.';
       if(aviso.textContent!==texto)aviso.textContent=texto;
       if(previo?.href===destino)continue;
       const patio=previo||document.createElement('a');
