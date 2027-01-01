@@ -313,7 +313,8 @@
  function go(id,slug,mensaje){
  const num=id==='a'?'528114825291':'528121529279'
  const pieza=slug.replace(/-/g,' ').replace(/\b(22|24) 5\b/g,'$1.5').toUpperCase()
- const url='https://wa.me/'+num+'?text='+encodeURIComponent(mensaje)
+ const stamp=Date.now()
+ const url='https://wa.me/'+num+'?text='+encodeURIComponent(mensaje+'\n\n(CFB-'+stamp.toString(36).toUpperCase()+')')
  document.getElementById('chat').href=url
  document.getElementById('info').textContent='Abriendo WhatsApp · '+pieza
  if(navigator.webdriver||/facebookexternalhit|bot|crawler|preview|spider/i.test(navigator.userAgent))return
@@ -335,7 +336,7 @@
  }
  function count(){
   try{
-   const now=Date.now(), day=new Date(now-21600000).toISOString().slice(0,10)
+   const now=Date.now(), day=new Date(stamp-21600000).toISOString().slice(0,10)
    let last=0
    for(const storage of ['localStorage','sessionStorage']){
     try{last=Math.max(last,Number(window[storage].getItem(route))||0)}catch(e){}
@@ -344,7 +345,7 @@
     for(const storage of ['localStorage','sessionStorage']){
      try{window[storage].setItem(route,String(now))}catch(e){}
     }
-    fetch('https://tpm-clics-wa-default-rtdb.firebaseio.com/clics/'+day+'.json',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({t:now,o:slug,r:'fb-comentario',n:num.slice(-4)})}).catch(()=>{})
+    fetch('https://tpm-clics-wa-default-rtdb.firebaseio.com/clics/'+day+'.json',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({t:stamp,o:slug,r:'fb-comentario',n:num.slice(-4)})}).catch(()=>{})
    }
   }catch(e){}
  }

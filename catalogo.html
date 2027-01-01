@@ -238,7 +238,7 @@ var PZ = {}, FICHAS = {}, MEDIA = {}, listo = {piezas:false,media:false,fichas:f
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
   return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
-function wa(msg){ return 'https://wa.me/' + TEL + '?text=' + encodeURIComponent(msg); }
+function wa(msg){ return 'https://wa.me/' + TEL + '?text=' + encodeURIComponent(msg+'\n\n(INV)'); }
 
 // El modelo es lo que le sirve al cliente para reconocer su pieza.
 function modeloDe(f){
