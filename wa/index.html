@@ -101,7 +101,16 @@
   }
 
   // El conteo del TOQUE: se dispara y no se espera. Nunca frena la navegacion.
+  var recientes = Object.create(null);
   function contar(num) {
+    if (num === "5291" || num === "9279") {
+      var clave = "tma:wa:" + JSON.stringify([referencia, etiqueta, red, num]);
+      var ahora = Date.now(), previo = recientes[clave] || 0;
+      try { previo = Math.max(previo, Number(localStorage.getItem(clave)) || 0); } catch(e) {}
+      if (previo && ahora >= previo && ahora - previo < 5000) return;
+      recientes[clave] = ahora;
+      try { localStorage.setItem(clave, String(ahora)); } catch(e) {}
+    }
     try {
       fetch(BASE + "/clics/" + diaMonterrey() + ".json", {
         method: "POST",
