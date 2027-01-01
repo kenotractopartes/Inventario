@@ -18,7 +18,7 @@
  if(!parts.every(x=>/^(?:motor|motores|cummins|ism|isx|isb|isl|detroit|cat|caterpillar|freightliner|cofre|cofres|kenworth|volvo|rines|rin|aluminio|campana|paccar|chasis|cabina|cabinas|inyectores|inyector|mancuernas|mancuerna|transmision|transmisiones|caja|turbo|turbos|corte|cortes|cabeza|cabezas|ciguenal|arbol|levas|modulo|tanques|tanque|diferencial|eje|radiador|arnes|compresor|monoblock|faros|quinta|rueda|pieza|video|prostar|international|cascadia|columbia|eaton|fuller|serie|rtlo|[a-z]{0,4}[0-9]{1,8}[a-z]{0,2})$/.test(x)))return
  const pieza=parts.join(' ').replace(/\b(22|24) 5\b/g,'$1.5').toUpperCase()
  const consulta={cotizar:'Me interesa cotizar',envio:'Quisiera cotizar con envío',fotos:'Quisiera ver fotos de',precio:'Me interesa saber el precio de',aplicacion:'Quisiera revisar la compatibilidad de',arnes:'Quisiera revisar el arnés para'}[accion]
- const url='https://wa.me/'+num+'?text='+encodeURIComponent('Hola, vi su video en Facebook. '+consulta+' '+pieza+'.')
+ const url='https://wa.me/'+num+'?text='+encodeURIComponent('Hola, vi su publicación en Facebook. '+consulta+' '+pieza+'.')
  document.getElementById('chat').href=url
  document.getElementById('info').textContent='Abriendo WhatsApp · '+pieza
  if(navigator.webdriver||/facebookexternalhit|bot|crawler|preview|spider/i.test(navigator.userAgent))return
