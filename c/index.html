@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es-MX"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>WhatsApp · Tractopartes Magaña</title>
+<style>body{font:17px system-ui;color:#163a32;margin:12vh auto;padding:22px;max-width:26rem}h1{font-size:24px}a{display:block;text-align:center;background:#00634e;color:white;text-decoration:none;border-radius:12px;padding:16px;font-weight:bold}small{display:block;margin:20px 0}</style>
+<h1>Tractopartes Magaña</h1>
+<p id="info">Elige cómo contactarnos</p>
+<a id="chat" href="/wa/">Abrir WhatsApp</a>
+<small>Tú decides cuándo enviar el mensaje.</small>
+<script>
+(()=>{
+ const route=location.search.split('&',1)[0]
+ const m=/^\?([ab])-(cotizar|envio|fotos|precio|aplicacion|arnes)-([a-z0-9-]{1,54})$/.exec(route)
+ if(!m)return
+ const [,id,accion,slug]=m
+ const num=id==='a'?'528114825291':'528121529279'
+ const parts=slug.split('-')
+ if(!parts.every(x=>/^(?:motor|motores|cummins|ism|isx|isb|isl|detroit|cat|caterpillar|freightliner|cofre|cofres|kenworth|volvo|rines|rin|aluminio|campana|paccar|chasis|cabina|cabinas|inyectores|inyector|mancuernas|mancuerna|transmision|transmisiones|caja|turbo|turbos|corte|cortes|cabeza|cabezas|ciguenal|arbol|levas|modulo|tanques|tanque|diferencial|eje|radiador|arnes|compresor|monoblock|faros|quinta|rueda|pieza|video|prostar|international|cascadia|columbia|eaton|fuller|serie|rtlo|[a-z]{0,4}[0-9]{1,8}[a-z]{0,2})$/.test(x)))return
+ const pieza=parts.join(' ').replace(/\b(22|24) 5\b/g,'$1.5').toUpperCase()
+ const consulta={cotizar:'Me interesa cotizar',envio:'Quisiera cotizar con envío',fotos:'Quisiera ver fotos de',precio:'Me interesa saber el precio de',aplicacion:'Quisiera revisar la compatibilidad de',arnes:'Quisiera revisar el arnés para'}[accion]
+ const url='https://wa.me/'+num+'?text='+encodeURIComponent('Hola, vi su video en Facebook. '+consulta+' '+pieza+'.')
+ document.getElementById('chat').href=url
+ document.getElementById('info').textContent='Abriendo WhatsApp · '+pieza
+ if(navigator.webdriver||/facebookexternalhit|bot|crawler|preview|spider/i.test(navigator.userAgent))return
+ let sent=false
+ function open(){
+  if(sent||document.visibilityState!=='visible')return
+  sent=true
+  try{
+   const now=Date.now(), day=new Date(now-21600000).toISOString().slice(0,10)
+   if(Number(sessionStorage.getItem(route)||0)<now-60000){
+    sessionStorage.setItem(route,String(now))
+    fetch('https://tpm-clics-wa-default-rtdb.firebaseio.com/clics/'+day+'.json',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({t:now,o:slug,r:'fb-comentario',n:num.slice(-4)})}).catch(()=>{})
+   }
+  }catch(e){}
+  location.replace(url)
+ }
+ document.addEventListener('visibilitychange',open)
+ open()
+})()
+</script></html>
