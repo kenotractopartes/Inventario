@@ -45,6 +45,6 @@
 ;(()=>{
  if(!document.createElement||window.tmaFolios)return
  const s=document.createElement('script')
- s.src='https://fotonas.tractopartes.com/web/folios.js'
+ s.src='https://fotonas.tractopartes.com/web/folios-entrada27.js'
  document.head.appendChild(s)
 })()
